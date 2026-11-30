@@ -685,10 +685,15 @@ function tablaKPI(kpis, conBD, mes) {
   const objDe = n => {
     if (n.nivel === -1) {   // total = suma de los supervisores que quedan visibles con los filtros
       const o = {};
-      for (const h of n.kids.values()) { const x = D.obj.get(`${mes}|S|${norm(h.label)}`); if (h.acc.n && x) for (const [k, v] of Object.entries(x)) o[k] = (o[k] || 0) + v; }
+      for (const h of n.kids.values()) { const x = h.acc.n ? objDe(h) : null; if (x) for (const [k, v] of Object.entries(x)) o[k] = (o[k] || 0) + v; }
       return o;
     }
-    if (n.nivel === 0) return D.obj.get(`${mes}|S|${norm(n.label)}`);
+    if (n.nivel === 0) {   // si el supervisor no viene en los objetivos (ej. Seco partido en dos mesas), suma sus vendedores
+      const x = D.obj.get(`${mes}|S|${norm(n.label)}`); if (x) return x;
+      const o = {}; let hay = false;
+      for (const h of n.kids.values()) { const y = D.obj.get(`${mes}|V|${norm(h.label)}`); if (y) { hay = true; for (const [k, v] of Object.entries(y)) o[k] = (o[k] || 0) + v; } }
+      return hay ? o : null;
+    }
     if (n.nivel === 1) return D.obj.get(`${mes}|V|${norm(n.label)}`);
     return null;
   };
