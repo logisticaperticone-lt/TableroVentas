@@ -27,6 +27,11 @@ header h1 small{display:block;font-weight:400;font-size:11px;opacity:.7;letter-s
 header .estado{font-size:12px;opacity:.85;margin-left:auto;text-align:right}
 header button{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:5px 10px;cursor:pointer}
 header button:hover{background:rgba(255,255,255,.22)}
+header .varmodo{display:flex;align-items:center;gap:6px;font-size:11px;opacity:.95;margin-left:18px}
+header .varmodo span{opacity:.75;text-transform:uppercase;letter-spacing:.3px}
+header .varmodo .sw{display:inline-flex;border:1px solid rgba(255,255,255,.3);border-radius:6px;overflow:hidden}
+header .varmodo .sw button{border:0;border-radius:0;padding:4px 9px;background:transparent}
+header .varmodo .sw button.on{background:#e8742b;color:#fff}
 nav.tabs{display:flex;gap:4px;background:#1a1d22;padding:6px 12px;position:sticky;top:58px;z-index:29;overflow-x:auto;border-bottom:3px solid var(--accent)}
 nav.tabs button{background:transparent;border:0;color:#d5d8de;padding:6px 14px;cursor:pointer;white-space:nowrap;font-weight:700;font-size:12.5px;border-radius:6px}
 nav.tabs button.on{background:var(--brand2);color:#fff;box-shadow:inset 0 -3px 0 var(--accent)}
@@ -84,6 +89,7 @@ table.tt{border-collapse:separate;border-spacing:0;width:100%;font-variant-numer
 .tt tr.l1 td:first-child{padding-left:24px}
 .tt tr.l2 td:first-child{padding-left:42px;color:#333}
 .tt tr.l3 td:first-child{padding-left:58px;color:#444}
+.tt tr.l4 td:first-child{padding-left:74px;color:#555}
 .tt.resumen td,.tt.resumen th{padding:6px 10px}
 .tt.resumen tr.gris td{background:#f3f4f6}
 .tt.diario tr.hoy td{background:#fff4ea;font-weight:700}
@@ -163,6 +169,7 @@ tr.tachado td{text-decoration:line-through;opacity:.5}
 <header>
   <img class="logo" alt="Logística Total" src="data:image/png;base64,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">
   <h1>TABLERO COMERCIAL<small>Logística Total SRL · Seguimiento de ventas</small></h1>
+  <div class="varmodo hidden" id="varModo" title="Cómo se muestran las comparaciones (vs LM, vs LY, vs M-1, vs Y-1)"></div>
   <div class="estado" id="estado"></div>
   <button id="btnRecargar" class="hidden" title="Buscar datos nuevos">Actualizar</button>
   <button id="btnSalir" class="hidden">Salir</button>
@@ -260,6 +267,22 @@ const fPct = v => v == null || !isFinite(v) ? "" : nf1.format(v * 100) + "%";
 const fVarPct = v => v == null || !isFinite(v) ? "" : (v >= 0 ? "▲ +" : "▼ ") + nf1.format(v * 100) + "%";
 const fVar = v => v == null || isNaN(v) ? "" : v === 0 ? "0" : (v > 0 ? "▲ +" : "▼ ") + nf0.format(v);
 const clsVar = v => v == null || !isFinite(v) || v === 0 ? "" : v > 0 ? "up" : "down";
+const fVarHL = v => v == null || isNaN(v) ? "" : Math.abs(v) < 0.05 ? "0" : (v > 0 ? "▲ +" : "▼ ") + nf1.format(v);
+// ---- comparaciones: en % , en HL (o clientes) o las dos. Se elige arriba, para todo el tablero.
+let VAR_MODO = (() => { try { return localStorage.getItem("tablero_varmodo") || "ambos"; } catch (e) { return "ambos"; } })();
+const varModos = () => VAR_MODO === "ambos" ? ["pct", "abs"] : [VAR_MODO];
+// columnas de variación: etq = "LY", "LM"…; unidad = "HL" o "clientes"
+const colsVar = (etq, unidad = "HL") => varModos().map(m => m === "pct" ? {t: `Var % ${etq}`, f: fVarPct, cls: clsVar}
+  : {t: `Var ${unidad === "clientes" ? "cli." : unidad} ${etq}`, f: unidad === "HL" ? fVarHL : fVar, cls: clsVar});
+// valores de variación (mismo orden que colsVar): base -> actual
+const valsVar = (base, act) => varModos().map(m => m === "pct" ? (base ? act / base - 1 : null) : (base || act ? act - base : null));
+function dibujarVarModo() {
+  const box = $("#varModo"); if (!box) return;
+  box.classList.remove("hidden"); box.innerHTML = "";
+  const sw = el("div", {class: "sw"}, ...[["pct", "Var %"], ["abs", "Var HL"], ["ambos", "Las dos"]].map(([k, t]) =>
+    el("button", {class: VAR_MODO === k ? "on" : "", onclick: () => { VAR_MODO = k; try { localStorage.setItem("tablero_varmodo", k); } catch (e) {} refrescar(); }}, t)));
+  box.append(el("span", {}, "Comparaciones"), sw);
+}
 const clsObj = v => v == null || !isFinite(v) ? "" : v >= 1 ? "pct-ok" : v >= 0.9 ? "pct-mid" : "pct-low";
 const norm = s => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
 const mesTxt = m => `${MESES_TXT[+m.slice(5)]} ${m.slice(2, 4)}`;
@@ -306,7 +329,7 @@ function armarModelo(docs) {
   const artIdx = new Map(A.map((a, i) => [a.cod, i]));
   // clientes
   const C = b.cli.map(r => ({cod: r[0], razon: r[1], supChess: r[2] || "", vend: r[3] || "(sin vendedor)",
-                             sub: r[4] || "(sin subcanal)", loc: r[5] || "(sin localidad)", anulado: r[6] ? "SI" : "NO", dias: r[7] || "(sin día)", pv: +r[8] || 0}));
+                             sub: r[4] || "(sin subcanal)", loc: r[5] || "(sin localidad)", anulado: r[6] ? "SI" : "NO", dias: diasTxt(r[7]), pv: +r[8] || 0}));
   const cliIdx = new Map(C.map((c, i) => [c.cod, i]));
   const M = {};
   for (const [k, d] of Object.entries(docs)) {
@@ -357,6 +380,13 @@ const CANALES = ["K+T", "REF", "AS", "MAY", "OTROS"];
 const SEGMENTOS = ["CORE", "PREMIUM", "VALUE", "NO APLICABLE"];
 
 // Firestore no acepta listas dentro de listas: en Firebase cada fila se guarda como objeto
+// días de visita de Chess (1 = domingo … 7 = sábado) en letras: "2,5" -> "LU-JU"
+const DIAS_LETRA = {1: "DO", 2: "LU", 3: "MA", 4: "MI", 5: "JU", 6: "VI", 7: "SA"};
+function diasTxt(v) {
+  const ds = String(v ?? "").split(/[^0-9]+/).filter(Boolean);
+  if (!ds.length) return "(sin día)";
+  return ds.sort((x, y) => x - y).map(d => DIAS_LETRA[+d] || d).join("-");
+}
 const FORMATO_FILAS = {marcas: ["n", "a", "s"], supervisores: ["v", "s"], canales: ["s", "c"], dias: ["d", "v"]};
 function desdeFirestore(mp) {
   const out = {...(mp || {})};
@@ -568,6 +598,7 @@ const DIM = {
   magr:   {t: "Marca agrupada", src: "a", get: a => D.A[a].marcaAgr},
   marca:  {t: "Marca", src: "a", get: a => D.A[a].marcaDs || "(en blanco)"},
   segc:   {t: "Segmento CZA", src: "a", get: a => D.A[a].segCza},
+  segcz:  {t: "Segmento (cerveza)", src: "a", get: a => D.A[a].un === 1 ? (D.A[a].segCza || "NO APLICABLE") : null},
   cal:    {t: "Calibre", src: "a", get: a => D.A[a].calTxt},
   sabor:  {t: "Sabor", src: "a", get: a => D.A[a].sabor || "(en blanco)"},
   art:    {t: "Artículo", src: "a", get: a => `${D.A[a].cod} - ${D.A[a].nombre}`},
@@ -581,8 +612,9 @@ function arbol(niveles, init) {
     const out = [raiz]; let n = raiz;
     for (let l = 0; l < niveles.length; l++) {
       const k = keyOf(niveles[l], c, a, x);
+      if (k === null) continue;          // nivel que no aplica a esta fila (p. ej. el segmento fuera de cerveza)
       let h = n.kids.get(k);
-      if (!h) { h = {label: k, kids: new Map(), acc: init(), nivel: l, padre: n}; n.kids.set(k, h); }
+      if (!h) { h = {label: k, kids: new Map(), acc: init(), nivel: l, prof: (n.prof ?? -1) + 1, padre: n}; n.kids.set(k, h); }
       out.push(h); n = h;
     }
     return out;
@@ -595,10 +627,10 @@ function tablaHL(niveles, mes) {
   const per = [sumarMes(mes, -12), sumarMes(mes, -1), mes];
   per.forEach((m, j) => scan(m, (c, a, h) => { for (const n of T.nodos(c, a)) n.acc[j] += h; }));
   const fac = factorTendencia(mes);
-  const vals = acc => { const tend = acc[2] * fac; return [acc[0], acc[1], acc[2], tend, acc[0] ? tend / acc[0] - 1 : null, acc[1] ? tend / acc[1] - 1 : null]; };
+  const vals = acc => { const tend = acc[2] * fac; return [acc[0], acc[1], acc[2], tend, ...valsVar(acc[0], tend), ...valsVar(acc[1], tend)]; };
   return {raiz: T.raiz, vals, cols: [
     {t: "HL LY", f: fHL, sub: mesTxt(per[0])}, {t: "HL LM", f: fHL, sub: mesTxt(per[1])}, {t: "HL AM", f: fHL, sub: mesTxt(per[2])},
-    {t: fac !== 1 ? "Tendencia" : "Venta", f: fHL}, {t: "Var % LY", f: fVarPct, cls: clsVar}, {t: "Var % LM", f: fVarPct, cls: clsVar}],
+    {t: fac !== 1 ? "Tendencia" : "Venta", f: fHL}, ...colsVar("LY"), ...colsVar("LM")],
     vacio: acc => !acc[0] && !acc[1] && !acc[2], orden: 2, niveles};
 }
 function factorTendencia(mes) {
@@ -620,12 +652,12 @@ function tablaCCC(niveles, mes, tipo) {
   const contar = mp => { let k = 0; for (const v of mp.values()) if (v > 0) k++; return k; };
   const vals = acc => {
     const v = tipo === "bd" ? acc : acc.map(contar);
-    return [v[0], v[1], v[2], v[2] - v[0], v[2] - v[1]];
+    return [v[0], v[1], v[2], ...valsVar(v[0], v[2]), ...valsVar(v[1], v[2])];
   };
   const t = tipo === "bd" ? "BD" : "CCC";
   return {raiz: T.raiz, vals, cols: [
     {t: t + " LY", f: fInt, sub: mesTxt(per[0])}, {t: t + " LM", f: fInt, sub: mesTxt(per[1])}, {t: t + " AM", f: fInt, sub: mesTxt(per[2])},
-    {t: "Var AM-LY", f: fVar, cls: clsVar}, {t: "Var AM-LM", f: fVar, cls: clsVar}],
+    ...colsVar("LY", tipo === "bd" ? "BD" : "clientes"), ...colsVar("LM", tipo === "bd" ? "BD" : "clientes")],
     vacio: acc => tipo === "bd" ? !acc[0] && !acc[1] && !acc[2] : !acc[0].size && !acc[1].size && !acc[2].size, orden: 2, niveles};
 }
 
@@ -740,6 +772,7 @@ function tablaUI(titulo, sub, def, opts = {}) {
   const previo = opts.id ? ESTADO_TABLAS[idE] : null;
   const estado = {orden: def.orden ?? 0, asc: def.asc ?? false, abiertos: new Set(), limite: opts.limite || 300, buscar: "", ...(previo || {})};
   if (opts.id) ESTADO_TABLAS[idE] = estado;
+  if (estado.orden >= def.cols.length) { estado.orden = def.orden ?? 0; estado.asc = def.asc ?? false; }   // cambió la cantidad de columnas
   const selec = opts.id && def.niveles ? new Set((cruceDe().get(opts.id) || []).map(claveCamino)) : null;
   const tw = el("div", {class: "tw", style: opts.alto ? `max-height:${opts.alto}px` : ""});
   const tools = el("div", {class: "tools"});
@@ -756,7 +789,10 @@ function tablaUI(titulo, sub, def, opts = {}) {
     const j = estado.orden;
     ks.sort((a, b) => {
       if (j < 0) return a.label.localeCompare(b.label, "es") * (estado.asc ? 1 : -1);
-      const x = valsDe(a)[j] ?? -Infinity, y = valsDe(b)[j] ?? -Infinity; return estado.asc ? x - y : y - x;
+      const x = valsDe(a)[j], y = valsDe(b)[j];             // los vacíos van siempre al final
+      const nx = x == null || !isFinite(x), ny = y == null || !isFinite(y);
+      if (nx || ny) return nx && ny ? 0 : nx ? 1 : -1;
+      return estado.asc ? x - y : y - x;
     });
     return ks;
   }
@@ -780,7 +816,7 @@ function tablaUI(titulo, sub, def, opts = {}) {
           td1 = el("td", {class: "cl", title: h.label + "\nClic: ver las otras tablas solo con esto · Ctrl+clic: sumar a la selección",
                           onclick: e => seleccionar(opts.id, cm, e.ctrlKey || e.metaKey)}, tg, h.label);
         } else td1 = el("td", {title: h.label}, tg, h.label);
-        const tr = el("tr", {class: "l" + h.nivel + (esSel ? " sel" : "")}, td1);
+        const tr = el("tr", {class: "l" + (h.prof ?? h.nivel) + (esSel ? " sel" : "")}, td1);
         def.cols.forEach((c, j) => {
           const val = v[j];
           const txt = def.hojaFmt && h.nivel === hojaNivel ? def.hojaFmt(val, j) : c.f(val);
@@ -815,7 +851,8 @@ function exportar(titulo, def) {
   const prof = maxNivel(def.raiz) + 1;
   const rec = (n, camino) => {
     for (const h of [...n.kids.values()].filter(h => !def.vacio(h.acc))) {
-      const c = [...camino, h.label];
+      const c = [...camino]; c[h.nivel] = h.label; for (let i = 0; i < h.nivel; i++) if (c[i] == null) c[i] = "";
+      if (!h.kids.size) { while (c.length < prof) c.push(""); }
       if (!h.kids.size) filas.push([...c, ...def.vals(h.acc, h).map(v => v == null || !isFinite(v) ? "" : String(Math.round(v * 10000) / 10000).replace(".", ","))]);
       else rec(h, c);
     }
@@ -881,12 +918,19 @@ function tiles(mes) {
   const {tot, trans} = diasMes(mes);
   const tile = (tt, vv, d, cls = "") => el("div", {class: "tile"}, el("div", {class: "t"}, tt), el("div", {class: "v " + cls}, vv), el("div", {class: "d"}, d));
   const dif = (v, txt) => el("span", {class: clsVar(v)}, fVar(v) + " " + txt);
+  // variación según el botón de arriba: % grande y HL abajo, HL grande, o las dos
+  const tileVar = (tt, base, act, etq) => {
+    const pc = base ? act / base - 1 : null, df = act - base;
+    const big = VAR_MODO === "abs" ? fVarHL(df) + " HL" : fVarPct(pc), cls = clsVar(VAR_MODO === "abs" ? df : pc);
+    const det = VAR_MODO === "pct" ? `${etq}: ${nf1.format(base)} HL` : VAR_MODO === "abs" ? `${etq}: ${nf1.format(base)} HL · ${fVarPct(pc)}` : `${etq}: ${nf1.format(base)} HL · ${fVarHL(df)} HL`;
+    return tile(tt, big, det, cls);
+  };
   return el("div", {class: "tiles"},
     tile("HL " + mesTxt(mes), nf1.format(v[2]), mes === D.mesActual ? `${nf1.format(trans)} de ${nf1.format(tot)} días hábiles` : "mes cerrado"),
     tile(fac !== 1 ? "Tendencia" : "Venta del mes", nf1.format(v[3]), fac !== 1 ? "proyección al cierre" : ""),
-    tile("vs mismo mes año pasado", fVarPct(v[4]), `LY: ${nf1.format(v[0])} HL`, clsVar(v[4])),
-    tile("vs mes anterior", fVarPct(v[5]), `LM: ${nf1.format(v[1])} HL`, clsVar(v[5])),
-    tile("Clientes con compra", nf0.format(vc[2]), el("span", {}, dif(vc[4], "vs LM"), " · ", dif(vc[3], "vs LY"))),
+    tileVar("vs mismo mes año pasado", v[0], v[3], "LY"),
+    tileVar("vs mes anterior", v[1], v[3], "LM"),
+    tile("Clientes con compra", nf0.format(vc[2]), el("span", {}, dif(vc[2] - vc[1], "vs LM"), " · ", dif(vc[2] - vc[0], "vs LY"))),
   );
 }
 function mixTiles(mes) {
@@ -918,7 +962,7 @@ const PAGINAS = {
     const nota = mes === D.mesActual ? "En el mes en curso, las variaciones comparan la tendencia (proyección al cierre) contra LY y LM." : "";
     p.append(el("div", {class: "grid g2"},
       tablaC("Supervisor · Vendedor", "", () => tablaHL(["sup", "vend"], mes), {col1: "Supervisor / Vendedor", nota}),
-      tablaC("Unidad de negocio · Marca", "", () => tablaHL(["un", "magr", "marca"], mes), {col1: "UN / Marca agrupada / Marca", abrirPrimerNivel: true}),
+      tablaC("Unidad de negocio · Marca", "", () => tablaHL(["un", "segcz", "magr", "marca"], mes), {col1: "UN / Segmento (cerveza) / Marca agrupada / Marca", abrirPrimerNivel: true}),
       tablaC("Canal · Subcanal", "", () => tablaHL(["canal", "sub"], mes), {col1: "Canal / Subcanal"}),
       tablaC("Calibre", "", () => tablaHL(["cal"], mes), {col1: "Calibre"}),
     ));
@@ -935,7 +979,7 @@ const PAGINAS = {
     const t = pg.tipo;
     p.append(el("div", {class: "grid g2"},
       tablaC("Supervisor · Vendedor", "", () => tablaCCC(["sup", "vend"], mes, t), {col1: "Supervisor / Vendedor"}),
-      tablaC("Unidad de negocio · Marca", "", () => tablaCCC(["un", "magr", "marca"], mes, t), {col1: "UN / Marca agrupada / Marca", abrirPrimerNivel: true}),
+      tablaC("Unidad de negocio · Marca", "", () => tablaCCC(["un", "segcz", "magr", "marca"], mes, t), {col1: "UN / Segmento (cerveza) / Marca agrupada / Marca", abrirPrimerNivel: true}),
       tablaC("Canal · Subcanal", "", () => tablaCCC(["canal", "sub"], mes, t), {col1: "Canal / Subcanal"}),
       tablaC("Calibre", "", () => tablaCCC(["cal"], mes, t), {col1: "Calibre"}),
     ));
@@ -986,29 +1030,31 @@ function tablaComp(niveles, meses, un, modo) {
     const sumar = (pos, f) => (c, a, h) => { if (un && D.A[a].un !== un) return; for (const n of T.nodos(c, a)) n.acc[pos] += h * f; };
     scan(sumarMes(m, -12), sumar(j, 1)); scan(m, sumar(k + j, fac[j]));
   });
+  const modos = varModos();
   const vals = acc => {
     const out = []; let ly = 0, am = 0;
-    for (let j = 0; j < k; j++) { const a = acc[j], b = acc[k + j]; ly += a; am += b; out.push(modo === "hl" ? (a || b ? b - a : null) : a ? b / a - 1 : null); }
-    out.push(modo === "hl" ? (ly || am ? am - ly : null) : ly ? am / ly - 1 : null);
+    for (let j = 0; j < k; j++) { const a = acc[j], b = acc[k + j]; ly += a; am += b; out.push(...valsVar(a, b)); }
+    out.push(...valsVar(ly, am));
     return out;
   };
-  const f = modo === "hl" ? (v => v == null ? "" : (v > 0 ? "+" : "") + nf1.format(v)) : (v => v == null || !isFinite(v) ? "" : (v > 0 ? "+" : "") + nf1.format(v * 100) + "%");
-  const cls = v => v == null || !isFinite(v) || Math.abs(v) < (modo === "hl" ? 0.05 : 0.0005) ? "" : v > 0 ? "up" : "down";
-  const cols = meses.map((m, j) => ({t: mesTxt(m), f, cls, sub: fac[j] !== 1 ? "tendencia" : ""}));
-  cols.push({t: "Período", f, cls, grp: true, sub: `${mesTxt(meses[0])} a ${mesTxt(meses[k - 1])}`});
-  return {raiz: T.raiz, vals, cols, vacio: acc => !acc.some(v => Math.abs(v) > 0.05), orden: k, niveles};
+  const fP = v => v == null || !isFinite(v) ? "" : (v > 0 ? "+" : "") + nf1.format(v * 100) + "%";
+  const fH = v => v == null ? "" : Math.abs(v) < 0.05 ? "0" : (v > 0 ? "+" : "") + nf1.format(v);
+  const clsP = v => v == null || !isFinite(v) || Math.abs(v) < 0.0005 ? "" : v > 0 ? "up" : "down";
+  const clsH = v => v == null || Math.abs(v) < 0.05 ? "" : v > 0 ? "up" : "down";
+  const col = (t, sub, grp) => modos.map((md, i) => ({t, f: md === "pct" ? fP : fH, cls: md === "pct" ? clsP : clsH, grp: grp && i === 0,
+    sub: [sub, modos.length > 1 ? (md === "pct" ? "%" : "HL") : ""].filter(Boolean).join(" · ")}));
+  const cols = meses.flatMap((m, j) => col(mesTxt(m), fac[j] !== 1 ? "tendencia" : "", false));
+  cols.push(...col("Período", `${mesTxt(meses[0])} a ${mesTxt(meses[k - 1])}`, true));
+  return {raiz: T.raiz, vals, cols, vacio: acc => !acc.some(v => Math.abs(v) > 0.05), orden: k * modos.length, niveles};
 }
 PAGINAS.comparacion = {t: "Comparación unidades de negocio", un: "CZA", modo: "pct", r(mes) {
   const pg = this, p = el("div");
   const cfg = UN_COMP[pg.un], meses = mesesComparables(mes);
   const segUN = el("div", {class: "seg"}, ...Object.entries(UN_COMP).map(([k, v]) => el("button", {class: pg.un === k ? "on" : "", onclick: () => { pg.un = k; cruceDe().clear(); refrescar(); }}, v.t)));
-  const segModo = el("div", {class: "seg"},
-    el("button", {class: pg.modo === "pct" ? "on" : "", onclick: () => { pg.modo = "pct"; refrescar(); }}, "Variación %"),
-    el("button", {class: pg.modo === "hl" ? "on" : "", onclick: () => { pg.modo = "hl"; refrescar(); }}, "Diferencia en HL"));
-  p.append(el("div", {style: "margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"}, el("b", {}, "Unidad de negocio"), segUN, segModo,
+  p.append(el("div", {style: "margin-bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"}, el("b", {}, "Unidad de negocio"), segUN,
     el("span", {class: "nota", style: "margin:0"}, "Cada mes contra el mismo mes del año anterior. En el mes en curso se compara la tendencia (proyección al cierre).")));
   if (!meses.length) { p.append(el("div", {class: "card"}, el("h3", {}, "No hay meses para comparar"), el("div", {class: "nota"}, "Hace falta tener la venta del mismo mes del año anterior."))); return p; }
-  const u = cfg.un, m = pg.modo, sub = `vs año anterior · ${m === "hl" ? "HL" : "%"}`;
+  const u = cfg.un, m = VAR_MODO, sub = `vs año anterior · ${m === "abs" ? "HL" : m === "pct" ? "%" : "% y HL"}`;
   p.append(el("div", {style: "margin-bottom:14px"}, tablaC(`Comparación marcas ${cfg.t}`, sub, () => tablaComp(cfg.marcas, meses, u, m), {col1: cfg.col1, abrirPrimerNivel: pg.un !== "UNG"})));
   p.append(el("div", {class: "grid g2"},
     tablaC(`Comparación canales ${cfg.t}`, sub, () => tablaComp(["canal", "sub"], meses, u, m), {col1: "Canal / Subcanal"}),
@@ -1219,6 +1265,9 @@ PAGINAS.diario = {t: "Avance diario", sinFiltros: true, mes: null, r() {
   const mly = D.M[ly];
   if (mly) Object.assign(mmaa, totalesMes(ly, segs));
   const fmt = s => s === "MKTPLACE" ? fMonto : fHL;
+  // filas de variación según el botón de arriba (%, diferencia o las dos)
+  const filasVarRes = (t, base, pct) => varModos().map(md => md === "pct" ? [t + (VAR_MODO === "ambos" ? " %" : ""), c => fVarSem(pct(c), semVar(pct(c))), "gris"]
+    : [t + " (dif.)", c => { const b = base(c); if (b == null) return ""; const d = c.tend - b; return el("span", {class: "sem " + semVar(d)}, (d >= 0 ? "+" : "−") + fmt(c.s)(Math.abs(d))); }, "gris"]);
   const calc = segs.map(s => {
     const obj = objetivoTotal(s, M), r = real[s], tend = E > 0 ? r / E * G : 0;
     return {s, obj, r, tend, med: E > 0 ? r / E : 0, nec: obj && enCurso ? (F <= 1 ? obj - r : (obj - r) / F) : null,
@@ -1240,9 +1289,9 @@ PAGINAS.diario = {t: "Avance diario", sinFiltros: true, mes: null, r() {
     ["Media nec.", c => c.nec == null ? "" : fmt(c.s)(c.nec)],
     ["Av. vs objetivo", c => fPctSem(c.av, semAvance(c.av))],
     ["M-1 real", c => fmt(c.s)(c.m1), "gris"],
-    ["Tend. vs M-1", c => fVarSem(c.vsM1, semVar(c.vsM1)), "gris"],
+    ...filasVarRes("Tend. vs M-1", c => c.m1, c => c.vsM1),
     ["Mismo mes año ant.", c => c.mmaa == null ? "" : fmt(c.s)(c.mmaa), "gris"],
-    ["Tend. vs año ant.", c => fVarSem(c.vsLy, semVar(c.vsLy)), "gris"],
+    ...filasVarRes("Tend. vs año ant.", c => c.mmaa, c => c.vsLy),
   ];
   const tRes = el("table", {class: "tt resumen"},
     el("thead", {}, el("tr", {}, el("th", {style: "text-align:left"}, mesTxtLargo(M)), ...SEG_DIARIO.map(([, t]) => el("th", {style: "text-align:center"}, t)))),
@@ -1362,7 +1411,7 @@ PAGINAS.cierre = {t: "Cierre vendedores", sinFiltros: true, seg: "CVZ CMQ", mes:
     const todas = pg.mesa === "TODAS", ct = calc(tot);
     if (todas) csv.push(["", "", "TOTAL EMPRESA", ...valoresCSV(ct)]);
     const t = el("table", {class: "tt cierre"},
-      el("thead", {}, el("tr", {}, el("th", {style: "text-align:left"}, "Vendedor"), ...["Objetivo", "Real", "Avance", enCurso ? "Tend." : "Cierre", "M-1 real", "Vs M-1", "Y-1", "Vs Y-1", "Media real", "Media nec."].map(h => el("th", {title: h === "Y-1" ? `${mesTxtLargo(ly)} completo, de los clientes que hoy tiene el vendedor en su cartera` : ""}, h)))),
+      el("thead", {}, el("tr", {}, el("th", {style: "text-align:left"}, "Vendedor"), ...["Objetivo", "Real", "Avance", enCurso ? "Tend." : "Cierre", "M-1 real", ...hdrVar("Vs M-1"), "Y-1", ...hdrVar("Vs Y-1"), "Media real", "Media nec."].map(h => el("th", {title: h === "Y-1" ? `${mesTxtLargo(ly)} completo, de los clientes que hoy tiene el vendedor en su cartera` : ""}, h)))),
       el("tbody", {}, ...filas), todas ? el("tfoot", {}, filaCierre("TOTAL EMPRESA · LOGÍSTICA TOTAL", ct, "total")) : null);
     return {t, csv};
   };
@@ -1370,7 +1419,7 @@ PAGINAS.cierre = {t: "Cierre vendedores", sinFiltros: true, seg: "CVZ CMQ", mes:
   const segBtns = el("div", {class: "seg"}, ...SEGMENTOS_AD.map(sg => el("button", {class: pg.seg === sg ? "on" : "", onclick: () => { pg.seg = sg; refrescar(); }}, sg)));
   const selMesa = el("select", {onchange: e => { pg.mesa = e.target.value; refrescar(); }});
   opcionesMesa.forEach(([v, t]) => selMesa.append(el("option", {value: v}, t))); selMesa.value = pg.mesa;
-  const head = ["Mesa", "PV", "Vendedor", "Objetivo", "Real", "Avance %", enCurso ? "Tendencia" : "Cierre", "M-1 real", "Vs M-1 %", "Y-1 (cartera actual)", "Vs Y-1 %", "Media real", "Media nec."];
+  const head = ["Mesa", "PV", "Vendedor", "Objetivo", "Real", "Avance %", enCurso ? "Tendencia" : "Cierre", "M-1 real", ...hdrVar("Vs M-1"), "Y-1 (cartera actual)", ...hdrVar("Vs Y-1"), "Media real", "Media nec."];
   const {t, csv} = tablaSeg(pg.seg);
   const nomMesa = (opcionesMesa.find(o => o[0] === pg.mesa) || [, ""])[1].trim();
   const sufijo = pg.mesa === "TODAS" ? "" : " - " + nomMesa;
@@ -1389,7 +1438,11 @@ PAGINAS.cierre = {t: "Cierre vendedores", sinFiltros: true, seg: "CVZ CMQ", mes:
     el("div", {class: "tw", style: "max-height:none"}, t)));
   return p;
 }};
-function filaTitulo(t, cls) { return el("tr", {class: cls}, el("td", {colspan: 11}, t)); }
+function filaTitulo(t, cls) { return el("tr", {class: cls}, el("td", {colspan: 9 + 2 * varModos().length}, t)); }
+const hdrVar = t => varModos().map(md => md === "pct" ? t + " %" : t + " HL");
+const tdsVar = (pct, base, act) => varModos().map(md => md === "pct" ? el("td", {}, fVarSem(pct, semVar(pct)))
+  : el("td", {}, base || act ? el("span", {class: "sem " + semVar(act - base)}, (act - base >= 0 ? "+" : "") + nf1.format(act - base)) : el("span", {class: "nota"}, "-")));
+const csvVar = (pct, base, act) => varModos().map(md => md === "pct" ? (pct == null ? "" : pct * 100) : (base || act ? act - base : ""));
 // Vendedor de la cartera actual: número de vendedor de la ruta PRE vigente (Chess). Si el dato todavía
 // no vino (corridas viejas), se busca por nombre contra la lista de vendedores del planificador.
 function pvCartera(c) {
@@ -1411,13 +1464,232 @@ function volumenCartera(mes) {
   }
   return out;
 }
-function valoresCSV(c) { return [c.obj, c.r, c.av == null ? "" : c.av * 100, c.tend, c.m1, c.vs == null ? "" : c.vs * 100, c.y1, c.vsY == null ? "" : c.vsY * 100, c.med, c.nec]; }
+function valoresCSV(c) { return [c.obj, c.r, c.av == null ? "" : c.av * 100, c.tend, c.m1, ...csvVar(c.vs, c.m1, c.tend), c.y1, ...csvVar(c.vsY, c.y1, c.tend), c.med, c.nec]; }
 function filaCierre(nombre, c, cls) {
   return el("tr", {class: cls}, el("td", {}, nombre), el("td", {}, c.obj ? fHL(c.obj) : "-"), el("td", {}, fHL(c.r) || "0"),
-    el("td", {}, fPctSem(c.av, semAvance(c.av))), el("td", {}, fHL(c.tend)), el("td", {}, fHL(c.m1)), el("td", {}, fVarSem(c.vs, semVar(c.vs))),
-    el("td", {}, fHL(c.y1)), el("td", {}, fVarSem(c.vsY, semVar(c.vsY))),
+    el("td", {}, fPctSem(c.av, semAvance(c.av))), el("td", {}, fHL(c.tend)), el("td", {}, fHL(c.m1)), ...tdsVar(c.vs, c.m1, c.tend),
+    el("td", {}, fHL(c.y1)), ...tdsVar(c.vsY, c.y1, c.tend),
     el("td", {}, fHL(c.med)), el("td", {}, c.nec == null ? "-" : fHL(c.nec)));
 }
+
+// ============================================================================ Identificar caídas (CZA / UNG / otras · HL o CCC)
+// Lo que eran "IDENTIFICAR CAIDAS CZA / UNG" y "… CCC CZA / UNG" del Power BI: LY, LM, mes actual y tendencia,
+// abiertos por canal (o por segmento en la tabla de vendedores), para ver dónde se cae.
+const UN_CAIDA = {CZA: {t: "Cerveza", f: a => D.A[a].un === 1}, UNG: {t: "UNG", f: a => D.A[a].un === 3},
+                  OTRAS: {t: "Otras unidades", f: a => D.A[a].un !== 1 && D.A[a].un !== 3}};
+function tablaGrupos(niveles, mes, {filtroA = null, grupo = null, medida = "hl"} = {}) {
+  const per = [sumarMes(mes, -12), sumarMes(mes, -1), mes], fac = factorTendencia(mes), ccc = medida === "ccc";
+  const gl = grupo ? grupo.orden : [], G = gl.length + 1, TOT = G - 1, gi = new Map(gl.map((k, i) => [k, i]));
+  const T = arbol(niveles, () => ccc ? Array.from({length: G * 3}, () => new Map()) : new Float64Array(G * 3));
+  per.forEach((m, j) => scan(m, (c, a, h) => {
+    if (filtroA && !filtroA(a)) return;
+    if (ccc && D.C[c].fantasma) return;
+    const g = grupo ? gi.get(grupo.get(c, a)) : undefined; if (grupo && g === undefined) return;
+    for (const n of T.nodos(c, a)) {
+      if (ccc) { for (const gg of g !== undefined ? [g, TOT] : [TOT]) { const mp = n.acc[gg * 3 + j]; mp.set(c, (mp.get(c) || 0) + h); } }
+      else { if (g !== undefined) n.acc[g * 3 + j] += h; n.acc[TOT * 3 + j] += h; }
+    }
+  }));
+  const cnt = mp => { let k = 0; for (const v of mp.values()) if (v > 0) k++; return k; };
+  const idx = grupo ? [...gl.keys(), TOT] : [TOT];
+  const vals = acc => idx.flatMap(g => {
+    if (ccc) { const v = [0, 1, 2].map(j => cnt(acc[g * 3 + j])); return [v[0], v[1], v[2], ...valsVar(v[0], v[2]), ...valsVar(v[1], v[2])]; }
+    const ly = acc[g * 3], lm = acc[g * 3 + 1], am = acc[g * 3 + 2], t = am * fac;
+    return [ly, lm, am, t, ...valsVar(ly, t), ...valsVar(lm, t)];
+  });
+  const base = ccc ? [{t: "CCC LY", f: fInt}, {t: "CCC LM", f: fInt}, {t: "CCC AM", f: fInt}]
+                   : [{t: "HL LY", f: fHL}, {t: "HL LM", f: fHL}, {t: "HL AM", f: fHL}, {t: fac !== 1 ? "Tendencia" : "Venta", f: fHL}];
+  const vs = [...colsVar("LY", ccc ? "clientes" : "HL"), ...colsVar("LM", ccc ? "clientes" : "HL")];
+  const cols = idx.flatMap(g => [...base, ...vs].map((c, i) => grupo
+    ? {...c, t: g === TOT ? "Total" : gl[g], sub: c.t, grp: i === 0}
+    : {...c, sub: i < 3 ? mesTxt(per[i]) : ""}));
+  const n0 = base.length + vs.length;
+  return {raiz: T.raiz, vals, cols, niveles, orden: (idx.length - 1) * n0 + (ccc ? 2 : 3),
+          vacio: acc => ccc ? [0, 1, 2].every(j => !acc[TOT * 3 + j].size) : !acc[TOT * 3] && !acc[TOT * 3 + 1] && !acc[TOT * 3 + 2]};
+}
+// grupos de columnas que tienen venta en LY, LM o el mes (en el orden dado)
+function gruposPresentes(get, mes, filtroA, fijo) {
+  const vistos = new Set();
+  for (const m of [sumarMes(mes, -12), sumarMes(mes, -1), mes]) scan(m, (c, a) => { if (!filtroA || filtroA(a)) vistos.add(get(c, a)); });
+  return {get, orden: [...fijo.filter(k => vistos.has(k)), ...[...vistos].filter(k => !fijo.includes(k)).sort()]};
+}
+PAGINAS.caidas = {t: "Identificar caídas", un: "CZA", med: "hl", abrir: true, r(mes) {
+  const pg = this, p = el("div"), cfg = UN_CAIDA[pg.un], f = cfg.f, ccc = pg.med === "ccc";
+  const seg = (ops, val, set) => el("div", {class: "seg"}, ...ops.map(([k, t]) => el("button", {class: val === k ? "on" : "", onclick: () => { set(k); cruceDe().clear(); refrescar(); }}, t)));
+  p.append(el("div", {style: "display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px"},
+    el("b", {}, "Unidad de negocio"), seg(Object.entries(UN_CAIDA).map(([k, v]) => [k, v.t]), pg.un, v => pg.un = v),
+    el("b", {}, "Ver"), seg([["hl", "Volumen (HL)"], ["ccc", "Clientes compradores (CCC)"]], pg.med, v => pg.med = v),
+    el("b", {}, "Columnas"), seg([["si", "Abiertas por canal / segmento"], ["no", "Solo total"]], pg.abrir ? "si" : "no", v => pg.abrir = v === "si")));
+  p.append(el("div", {class: "nota", style: "margin:-4px 0 12px"}, `LY = ${mesTxtLargo(sumarMes(mes, -12))} · LM = ${mesTxtLargo(sumarMes(mes, -1))} · AM = ${mesTxtLargo(mes)}`
+    + (mes === D.mesActual ? ". En HL las variaciones comparan la tendencia (proyección al cierre)." : ".") + " Las variaciones se muestran según el botón “Comparaciones” de arriba."));
+  const gCanal = pg.abrir ? gruposPresentes(c => D.C[c].canal, mes, f, CANALES) : null;
+  const gSeg = !pg.abrir ? null : pg.un === "CZA" ? gruposPresentes((c, a) => D.A[a].segCza || "NO APLICABLE", mes, f, ["VALUE", "CORE", "PREMIUM", "NO APLICABLE"])
+    : pg.un === "UNG" ? gruposPresentes((c, a) => DIM.segu.get(a), mes, f, ["TOP", "FAM"]) : gruposPresentes((c, a) => DIM.un.get(a), mes, f, []);
+  const mNiv = pg.un === "CZA" ? ["segc", "magr", "marca"] : pg.un === "UNG" ? ["magr", "marca"] : ["un", "magr", "marca"];
+  const mCol = pg.un === "CZA" ? "Segmento / Marca agrupada / Marca" : pg.un === "UNG" ? "Marca agrupada / Marca" : "UN / Marca agrupada / Marca";
+  const sub = `${cfg.t} · ${ccc ? "clientes compradores" : "HL"}${pg.abrir ? " · por canal" : ""}`;
+  const o = {medida: pg.med, filtroA: f};
+  p.append(el("div", {style: "margin-bottom:14px"}, tablaC(`Marcas · ${cfg.t}`, sub, () => tablaGrupos(mNiv, mes, {...o, grupo: gCanal}), {col1: mCol, abrirPrimerNivel: true})));
+  p.append(el("div", {style: "margin-bottom:14px"}, tablaC(`Calibres · ${cfg.t}`, sub, () => tablaGrupos(["cal"], mes, {...o, grupo: gCanal}), {col1: "Calibre"})));
+  p.append(tablaC(`Supervisor · Vendedor · Cliente · ${cfg.t}`, `${cfg.t} · ${ccc ? "clientes compradores" : "HL"}${pg.abrir ? (pg.un === "OTRAS" ? " · por unidad de negocio" : " · por segmento") : ""}`,
+    () => tablaGrupos(["sup", "vend", "cli"], mes, {...o, grupo: gSeg}), {col1: "Supervisor / Vendedor / Cliente", buscar: true}));
+  return p;
+}};
+
+// ============================================================================ CPR LÍDER NABS (UNG)
+// Lo que eran "CPR LIDER NABS 2025-2026", "… AÑO" y "… MA 2026" del Power BI, solo para UNG.
+const CAT_UNG = {
+  AFFORDABILITY: ["1000 CC PET", "1000 CC TETRA", "1000 CC VIDRIO", "1450 CC PET", "1500 CC PET", "1650 CC", "2.25L", "2.450 CC", "2000 CC PET", "2000 RECO", "2250 CC PET", "2250 RECO", "3 LTS", "3000 CC PET", "TETRA 1L"],
+  TOP: ["1/3 LATAS", "1250 CC PET", "200 CC", "250 CC", "250 CC LATAS", "250 CC PET", "269 CC LATA", "300 CC VIDRIO", "330 C/R", "330 CC S/R", "330 CC VIDRIO", "340 CC", "350 CC PET", "350 CC VIDRIO", "354 CC", "354 CC LATA", "355 CC LATA", "355 CC VIDRIO", "400CC PET", "408 CC", "410 CC", "473 CC", "473 CC LATAS", "500 CC PET", "500 CC VD S/R", "500 CC VIDRIO", "600 CC", "700 CC VIDRIO", "710 CC LATAS", "710 SIN RETORNO", "720 CC VIDRIO", "730 CC", "740 CC", "750 CC PET", "750 CC VIDRIO", "850 CC PET", "975 CC VIDRIO"],
+};
+const CAT_UNG_MAP = new Map(Object.entries(CAT_UNG).flatMap(([k, l]) => l.map(c => [norm(c), k])));
+const catUNG = a => { const d = D.A[a].calDs; return d ? CAT_UNG_MAP.get(norm(d)) || "OTROS" : "(en blanco)"; };
+DIM.catu = {t: "Categoría de calibre", src: "a", get: catUNG};
+const esUNG = a => D.A[a].un === 3;
+const anioDe = m => m.slice(0, 4);
+// meses del año del mes elegido, de enero hasta ese mes (y los mismos del año anterior)
+const mesesYTD = mes => Array.from({length: +mes.slice(5)}, (_, i) => `${anioDe(mes)}-${String(i + 1).padStart(2, "0")}`);
+
+// cascada: total LY → aporte de cada grupo → total este año
+function graficoCascada(titulo, ly, ay, partes, etqLY, etqAY) {
+  const W = 1100, H = 320, ml = 60, mr = 16, mt = 26, mb = 46;
+  const barras = [{t: etqLY, base: 0, v: ly, tipo: "tot"}];
+  let acc = ly;
+  for (const [t, d] of partes) { barras.push({t, base: acc, v: d, tipo: d >= 0 ? "up" : "down"}); acc += d; }
+  barras.push({t: etqAY, base: 0, v: ay, tipo: "tot2"});
+  const tops = barras.map(b => Math.max(b.base, b.base + b.v)), bots = barras.map(b => Math.min(b.base, b.base + b.v));
+  const maxY = Math.max(1, ...tops), minY = Math.min(0, ...bots);
+  const paso = niceStep((maxY - minY) / 4 || 1); const yMax = Math.ceil(maxY / paso) * paso, yMin = Math.floor(minY / paso) * paso;
+  const y = v => mt + (H - mt - mb) * (1 - (v - yMin) / (yMax - yMin));
+  const bw = (W - ml - mr) / barras.length, barW = Math.min(70, bw * 0.6);
+  const col = {tot: "#9aa3ad", tot2: "#e8742b", up: "#1f9d55", down: "#d64545"};
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${titulo}">`;
+  for (let v = yMin; v <= yMax + 1e-9; v += paso) svg += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-9 ? "#c2c2c2" : "#eee"}"/><text x="${ml - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#666">${nf0.format(v)}</text>`;
+  barras.forEach((b, i) => {
+    const x = ml + bw * i + (bw - barW) / 2, y0 = y(Math.max(b.base, b.base + b.v)), h = Math.max(1, Math.abs(y(b.base) - y(b.base + b.v)));
+    svg += `<rect x="${x}" y="${y0}" width="${barW}" height="${h}" rx="3" fill="${col[b.tipo]}"><title>${b.t}: ${nf1.format(b.v)} HL</title></rect>`;
+    if (i < barras.length - 1) { const yy = y(b.tipo.startsWith("tot") ? b.v : b.base + b.v); svg += `<line x1="${x + barW}" x2="${x + bw}" y1="${yy}" y2="${yy}" stroke="#bbb" stroke-dasharray="3 3"/>`; }
+    const txt = b.tipo.startsWith("tot") ? nf1.format(b.v) : (b.v >= 0 ? "+" : "") + nf1.format(b.v);
+    svg += `<text x="${x + barW / 2}" y="${y0 - 6}" text-anchor="middle" font-size="11.5" font-weight="600" fill="${b.tipo === "down" ? "#b02a2a" : b.tipo === "up" ? "#157a41" : "#333"}">${txt}</text>`;
+    svg += `<text x="${x + barW / 2}" y="${H - mb + 16}" text-anchor="middle" font-size="11" fill="#555">${String(b.t).slice(0, 18)}</text>`;
+  });
+  svg += `</svg>`;
+  const pct = ly ? ay / ly - 1 : null;
+  return el("div", {class: "card", style: "margin-bottom:14px"}, el("h3", {}, titulo, el("span", {class: "sub"}, `${etqLY}: ${nf1.format(ly)} HL → ${etqAY}: ${nf1.format(ay)} HL · ${fVarHL(ay - ly)} HL${pct == null ? "" : " · " + fVarPct(pct)}`)),
+    el("div", {class: "legend"}, ...[["tot", etqLY], ["up", "suma"], ["down", "resta"], ["tot2", etqAY]].map(([k, t]) => el("span", {}, el("i", {style: `background:${col[k]}`}), t))),
+    el("div", {class: "chart", html: svg}));
+}
+// líneas mes a mes, una por año
+function graficoLineas(titulo, sub, series, fmt) {
+  const W = 540, H = 250, ml = 52, mr = 12, mt = 16, mb = 28;
+  const todos = series.flatMap(s => s.v.filter(v => v != null));
+  const maxY = Math.max(1e-9, ...todos), paso = niceStep(maxY / 4 || 1), yMax = Math.ceil(maxY / paso) * paso || 1;
+  const x = i => ml + (W - ml - mr) * i / 11, y = v => mt + (H - mt - mb) * (1 - v / yMax);
+  const cols = ["#9aa3ad", "#e8742b", "#2f6fb5", "#6a4fb3"];
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${titulo}">`;
+  for (let v = 0; v <= yMax + 1e-9; v += paso) svg += `<line x1="${ml}" x2="${W - mr}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? "#c2c2c2" : "#eee"}"/><text x="${ml - 6}" y="${y(v) + 4}" text-anchor="end" font-size="10.5" fill="#666">${fmt(v)}</text>`;
+  for (let i = 0; i < 12; i++) svg += `<text x="${x(i)}" y="${H - 9}" text-anchor="middle" font-size="10.5" fill="#666">${MESES_TXT[i + 1]}</text>`;
+  series.forEach((s, k) => {
+    const pts = s.v.map((v, i) => v == null ? null : [x(i), y(v), v]);
+    let d = ""; pts.forEach((p, i) => { if (!p) return; d += (d && pts[i - 1] ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); });
+    svg += `<path d="${d}" fill="none" stroke="${cols[k % 4]}" stroke-width="2.2"/>`;
+    pts.forEach((p, i) => { if (p) svg += `<circle cx="${p[0]}" cy="${p[1]}" r="3.2" fill="#fff" stroke="${cols[k % 4]}" stroke-width="2"><title>${MESES_TXT[i + 1]} ${s.t}: ${fmt(p[2])}</title></circle>`; });
+  });
+  svg += `</svg>`;
+  return el("div", {class: "card"}, el("h3", {}, titulo, el("span", {class: "sub"}, sub)),
+    el("div", {class: "legend"}, ...series.map((s, k) => el("span", {}, el("i", {style: `background:${cols[k % 4]}`}), s.t))),
+    el("div", {class: "chart", html: svg}));
+}
+// volumen, CCC, BD y SKU x PDV de UNG de un mes (con los filtros de arriba)
+function indicadoresUNG(mes) {
+  const m = D.M[mes]; if (!m) return null;
+  let hl = 0, bd = 0; const cli = new Map();
+  scan(mes, (c, a, h, p) => { if (!esUNG(a)) return; hl += h; if (D.C[c].fantasma) return; cli.set(c, (cli.get(c) || 0) + h); if (p) bd++; });
+  let ccc = 0; for (const v of cli.values()) if (v > 0) ccc++;
+  return {hl, ccc, bd, sku: ccc ? bd / ccc : null};
+}
+// tabla YTD / mes: HL (o CCC) acumulado del año vs mismo período del año anterior, y el mes (tendencia) vs LY
+function tablaYTD(niveles, mes, {medida = "hl", ver = "ambos", fijaVar = false} = {}) {
+  const ytd = mesesYTD(mes), fac = factorTendencia(mes), ccc = medida === "ccc";
+  const T = arbol(niveles, () => ccc ? [new Map(), new Map(), new Map(), new Map()] : new Float64Array(4));   // ytd, ytdLY, mes, mesLY
+  const sumar = (m, j, f) => scan(m, (c, a, h) => {
+    if (!esUNG(a) || (ccc && D.C[c].fantasma)) return;
+    for (const n of T.nodos(c, a)) { if (ccc) n.acc[j].set(c, (n.acc[j].get(c) || 0) + h); else n.acc[j] += h * f; }
+  });
+  for (const m of ytd) { const f = m === mes ? fac : 1; sumar(m, 0, f); sumar(sumarMes(m, -12), 1, 1); }
+  sumar(mes, 2, fac); sumar(sumarMes(mes, -12), 3, 1);
+  const cnt = mp => { let k = 0; for (const v of mp.values()) if (v > 0) k++; return k; };
+  const modos = fijaVar ? ["abs", "pct"] : varModos();
+  const vv = (b, x) => modos.map(md => md === "pct" ? (b ? x / b - 1 : null) : (b || x ? x - b : null));
+  const u = ccc ? "clientes" : "HL", fN = ccc ? fInt : fHL, fD = ccc ? fVar : fVarHL;
+  const cv = etq => modos.map(md => md === "pct" ? {t: `Var % ${etq}`, f: fVarPct, cls: clsVar} : {t: `Var ${ccc ? "cli." : "HL"} ${etq}`, f: fD, cls: clsVar});
+  const nm = ccc ? "CCC" : "HL";
+  const cols = [], partes = [];
+  if (ver !== "mes") { cols.push({t: `${nm} YTD`, f: fN, sub: `ene a ${mesTxt(mes)}`}, ...cv("YTD")); partes.push("ytd"); }
+  if (ver !== "ytd") { cols.push({t: `${nm} ${mesTxt(mes)}`, f: fN, sub: fac !== 1 && !ccc ? "tendencia" : "", grp: ver === "ambos"}, ...cv("LY")); partes.push("mes"); }
+  const vals = acc => {
+    const v = ccc ? acc.map(cnt) : acc, out = [];
+    if (partes.includes("ytd")) out.push(v[0], ...vv(v[1], v[0]));
+    if (partes.includes("mes")) out.push(v[2], ...vv(v[3], v[2]));
+    return out;
+  };
+  const iAbs = 1 + modos.indexOf("abs");
+  return {raiz: T.raiz, vals, cols, niveles, orden: 0, iAbs,
+          vacio: acc => ccc ? acc.every(mp => !mp.size) : acc.every(x => Math.abs(x) < 0.05)};
+}
+PAGINAS.cpr = {t: "CPR Líder NABS", vista: "anio", periodo: "ytd", r(mes) {
+  const pg = this, p = el("div"), Y = anioDe(mes), LY = String(+Y - 1);
+  const seg = (ops, val, set) => el("div", {class: "seg"}, ...ops.map(([k, t]) => el("button", {class: val === k ? "on" : "", onclick: () => { set(k); cruceDe().clear(); refrescar(); }}, t)));
+  p.append(el("div", {style: "display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:10px"},
+    seg([["anio", `${LY} vs ${Y}`], ["evol", "Evolución del año"], ["ma", `Mes actual ${Y}`]], pg.vista, v => pg.vista = v),
+    pg.vista === "anio" ? seg([["ytd", `Acumulado ene a ${mesTxt(mes)}`], ["mes", `Solo ${mesTxtLargo(mes)}`]], pg.periodo, v => pg.periodo = v) : null));
+  p.append(el("div", {class: "nota", style: "margin:0 0 12px"}, "Solo UNG (bebidas sin alcohol). Usa los filtros de arriba (supervisor, vendedor, canal, día de visita, marca, calibre…). "
+    + (mes === D.mesActual ? "En el mes en curso el volumen va con la tendencia (proyección al cierre)." : "")));
+  if (pg.vista === "anio") {
+    const meses = pg.periodo === "ytd" ? mesesYTD(mes) : [mes];
+    const sinLY = meses.filter(m => !D.M[sumarMes(m, -12)]);
+    if (sinLY.length) p.append(el("div", {class: "nota", style: "color:#9b1c1c;margin:-6px 0 10px"}, `Sin datos del año anterior para ${sinLY.map(mesTxt).join(", ")}: esos meses no se comparan.`));
+    const porCanal = new Map(), porCat = new Map(); let ly = 0, ay = 0;
+    const add = (mp, k, d) => mp.set(k, (mp.get(k) || 0) + d);
+    for (const m of meses) {
+      if (!D.M[sumarMes(m, -12)]) continue;
+      const f = m === mes ? factorTendencia(m) : 1;
+      scan(m, (c, a, h) => { if (!esUNG(a)) return; ay += h * f; add(porCanal, D.C[c].canal, h * f); add(porCat, catUNG(a), h * f); });
+      scan(sumarMes(m, -12), (c, a, h) => { if (!esUNG(a)) return; ly += h; add(porCanal, D.C[c].canal, -h); add(porCat, catUNG(a), -h); });
+    }
+    const orden = (mp, fijo) => [...fijo.filter(k => mp.has(k)), ...[...mp.keys()].filter(k => !fijo.includes(k)).sort()].filter(k => Math.abs(mp.get(k)) >= 0.05).map(k => [k, mp.get(k)]);
+    const per = pg.periodo === "ytd" ? `ene-${mesTxt(mes)}` : mesTxt(mes);
+    p.append(graficoCascada("Desglose por canal", ly, ay, orden(porCanal, CANALES), `${LY} (${per})`, `${Y} (${per})`));
+    p.append(graficoCascada("Desglose por categoría de calibre", ly, ay, orden(porCat, ["TOP", "AFFORDABILITY", "OTROS"]), `${LY} (${per})`, `${Y} (${per})`));
+  } else if (pg.vista === "evol") {
+    const anios = [LY, Y];
+    const datos = anios.map(a => Array.from({length: 12}, (_, i) => { const m = `${a}-${String(i + 1).padStart(2, "0")}`; return m <= D.mesActual ? indicadoresUNG(m) : null; }));
+    const serie = k => anios.map((a, j) => ({t: a, v: datos[j].map(x => x ? x[k] : null)}));
+    const f1 = v => nf1.format(v), f0 = v => nf0.format(v), f2 = v => (Math.round(v * 100) / 100).toLocaleString("es-AR");
+    p.append(el("div", {class: "grid g2"},
+      graficoLineas("Evolución volumen NABS", "HL por mes", serie("hl"), f0),
+      graficoLineas("Evolución CCC NABS", "clientes con compra por mes", serie("ccc"), f0),
+      graficoLineas("Evolución Brand Distribution NABS", "suma de artículos distintos comprados por cliente", serie("bd"), f0),
+      graficoLineas("Evolución SKU x PDV NABS", "Brand Distribution ÷ CCC", serie("sku"), f2)));
+    p.append(el("div", {class: "nota", style: "margin-top:8px"}, `El mes en curso (${mesTxtLargo(D.mesActual)}) va con lo vendido hasta hoy, sin proyectar.`));
+  } else {
+    const sub = `UNG · ene a ${mesTxt(mes)} ${Y} vs ${LY} · y ${mesTxtLargo(mes)} vs ${mesTxtLargo(sumarMes(mes, -12))}`;
+    p.append(el("div", {class: "grid g2"},
+      tablaC("Comparación volumen · calibre-marca", sub, () => tablaYTD(["catu", "cal", "marca"], mes), {col1: "Categoría / Calibre / Marca", abrirPrimerNivel: true}),
+      tablaC("Comparación CCC · calibre-marca", sub, () => tablaYTD(["catu", "cal", "marca"], mes, {medida: "ccc"}), {col1: "Categoría / Calibre / Marca", abrirPrimerNivel: true}),
+      tablaC("Comparación volumen · marca-calibre", sub, () => tablaYTD(["catu", "marca", "cal"], mes), {col1: "Categoría / Marca / Calibre", abrirPrimerNivel: true}),
+      tablaC("Comparación CCC · marca-calibre", sub, () => tablaYTD(["catu", "marca", "cal"], mes, {medida: "ccc"}), {col1: "Categoría / Marca / Calibre", abrirPrimerNivel: true})));
+    p.append(el("div", {class: "grid g2", style: "margin-top:14px"},
+      tablaC("Performance canal", `acumulado ene a ${mesTxt(mes)}`, () => tablaYTD(["canal", "cli"], mes, {ver: "ytd"}), {col1: "Canal / Cliente", buscar: true}),
+      tablaC("Performance marca", `acumulado ene a ${mesTxt(mes)}`, () => tablaYTD(["marca", "cli"], mes, {ver: "ytd"}), {col1: "Marca / Cliente", buscar: true})));
+    const top = (titulo, ver, asc) => tablaC(titulo, `${ver === "ytd" ? `acumulado ene a ${mesTxt(mes)}` : mesTxtLargo(mes)} · los 30 primeros (ordenable)`, () => {
+      const d = tablaYTD(["cli"], mes, {ver, fijaVar: true}); d.orden = d.iAbs; d.asc = asc; return d; }, {col1: "Cliente", limite: 30, buscar: true});
+    p.append(el("div", {class: "grid g2", style: "margin-top:14px"},
+      top("Clientes de mayor crecimiento · acumulado", "ytd", false), top("Clientes de mayor crecimiento · mes actual", "mes", false),
+      top("Clientes de mayor caída · acumulado", "ytd", true), top("Clientes de mayor caída · mes actual", "mes", true)));
+  }
+  return p;
+}};
 
 // ============================================================================ WAPI · 2.4.1.1 Informe de Trade Spend
 // El WAPI (descuentos de las acciones comerciales) lo manda CMQ en Excel. Se carga en AJUSTES → WAPI del mes:
@@ -2128,7 +2400,7 @@ function editorUsuarios() {
 
 // ============================================================================ navegación
 let PAG = "diario";
-const ORDEN_PAGINAS = ["diario", "principal", "performance", "kpis", "evolucion", "comparacion", "objetivos", "ts", "cierre", "ajustes"];
+const ORDEN_PAGINAS = ["diario", "principal", "performance", "kpis", "evolucion", "comparacion", "caidas", "objetivos", "ts", "cpr", "cierre", "ajustes"];
 function dibujarTabs() {
   const n = $("#tabs"); n.innerHTML = "";
   for (const k of ORDEN_PAGINAS) { const p = PAGINAS[k]; if (!p.soloAdmin || D.esAdmin) n.append(el("button", {class: k === PAG ? "on" : "", onclick: () => { PAG = k; try { localStorage.setItem("tablero_pag", k); } catch {} refrescar(); }}, p.t)); }
@@ -2136,7 +2408,7 @@ function dibujarTabs() {
 function refrescar(refiltrar = false) {
   if (refiltrar) aplicarFiltros();
   if (PAGINAS[PAG].soloAdmin && !D.esAdmin) PAG = "diario";
-  dibujarTabs(); dibujarFiltros();
+  dibujarTabs(); dibujarFiltros(); dibujarVarModo();
   $("#filtros").classList.toggle("hidden", !!PAGINAS[PAG].sinFiltros);
   const main = $("#main"); main.innerHTML = "";
   const t0 = performance.now();
