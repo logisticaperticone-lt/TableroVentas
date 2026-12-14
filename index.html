@@ -481,6 +481,10 @@ function aplicarMapeos(mp) {
 function valorDia(iso) {
   // 1) Ajustes del tablero  2) "Valor del día" del planificador  3) feriados (planificador y feriados.txt)  4) regla
   if (D.diasOverride?.has(iso)) return D.diasOverride.get(iso);
+  return valorDiaBase(iso);
+}
+// el valor del día sin los ajustes del tablero (planificador, feriados o la regla)
+function valorDiaBase(iso) {
   if (D.plan?.diaValor && Object.prototype.hasOwnProperty.call(D.plan.diaValor, iso)) return parseFloat(D.plan.diaValor[iso]) || 0;
   if (D.feriados.has(iso) || D.plan?.feriados?.has(iso)) return 0;
   const wd = new Date(iso + "T12:00:00").getDay();
@@ -2477,9 +2481,9 @@ function editorLista(k) {
   if (k === "dias") {
     const meses = [sumarMes(D.mesActual, -1), D.mesActual, sumarMes(D.mesActual, 1), sumarMes(D.mesActual, 2)];
     const dsem = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-    const regla = iso => D.feriados.has(iso) ? 0 : ({0: 0, 6: 0.5})[new Date(iso + "T12:00:00").getDay()] ?? 1;
+    const regla = valorDiaBase;    // lo que vale el día si el tablero no lo toca (incluye el "Valor del día" del planificador)
     const sels = [];
-    box.append(el("div", {class: "nota"}, "Valor de cada día para la tendencia: 1 = día entero, 0,5 = medio día, 0 = no se trabaja. Por defecto: lunes a viernes 1, sábado 0,5, domingo y feriados.txt 0. Cambiá solo los días distintos (ej. un feriado nuevo)."));
+    box.append(el("div", {class: "nota"}, "Valor de cada día para la tendencia: 1 = día entero, 0,5 = medio día, 0 = no se trabaja. Por defecto: lunes a viernes 1, sábado 0,5, domingo y feriados 0, salvo lo que diga el “Valor del día” del planificador. En amarillo, los días que cambiaste acá (le ganan al planificador)."));
     const grid = el("div", {class: "grid", style: "grid-template-columns:repeat(auto-fit,minmax(330px,1fr))"});
     for (const m of meses) {
       const card = el("div", {}, el("div", {style: "font-weight:600;margin:6px 0"}, mesTxtLargo(m)));
