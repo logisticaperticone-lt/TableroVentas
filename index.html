@@ -314,6 +314,21 @@ function dibujarVarModo() {
     el("button", {class: VISTA === k ? "on" : "", title: k === "peso" ? "Cada fila como % del nivel de arriba (el total = 100%)" : "Valores (HL, clientes, $)",
       onclick: () => { VISTA = k; try { localStorage.setItem("tablero_vista", k); } catch (e) {} refrescar(); }}, t)));
   box.append(el("span", {style: "margin-left:14px"}, "Ver"), sv);
+  if (D.pedidosReal) {
+    const dia = D.corteReal.split("-").reverse().slice(0, 2).join("/");
+    const sp = el("div", {class: "sw"}, ...[["con", "Con pedidos"], ["sin", "Sin pedidos"]].map(([k, t]) =>
+      el("button", {class: PED === k ? "on" : "", title: k === "con" ? `Incluye el ${dia}: lo facturado más los pedidos cargados para ese día` : `Hasta el día anterior, sin el ${dia} (el día de los pedidos)`,
+        onclick: () => {
+          PED = k; try { localStorage.setItem("tablero_ped", k); } catch (e) {}
+          const eraActual = MESES.length === 1 && MES === D.mesActual;
+          aplicarPedidos(); pintarEstado();
+          if (eraActual || !D.meses.includes(MES)) { MES = D.meses.includes(D.mesActual) ? D.mesActual : D.meses[D.meses.length - 1]; MESES = [MES]; }
+          MESES = MESES.filter(m => D.meses.includes(m)); if (!MESES.length) MESES = [MES];
+          if (k === "sin" && D.sinPedidosParcial) mostrarAviso("El Avance diario y el Cierre ya salen sin pedidos; las demás tablas quedan sin pedidos desde la próxima actualización (15:05).", "err");
+          refrescar();
+        }}, t)));
+    box.append(el("span", {style: "margin-left:14px"}, "Pedidos " + dia), sp);
+  }
 }
 const clsObj = v => v == null || !isFinite(v) ? "" : v >= 1 ? "pct-ok" : v >= 0.9 ? "pct-mid" : "pct-low";
 const norm = s => String(s ?? "").normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase();
@@ -370,6 +385,7 @@ const D = {};   // modelo en memoria
 function armarModelo(docs) {
   const b = docs.base;
   D.base = b; D.hoy = b.corte || b.hoy; D.mesActual = D.hoy.slice(0, 7); D.conPedidos = !!b.conPedidos;
+  D.corteReal = D.hoy; D.pedidosReal = D.conPedidos;      // lo que vino de Chess (el botón Pedidos lo puede sacar)
   D.feriados = new Set(b.feriados || []);
   // artículos (datos crudos de Chess; las agrupaciones se aplican en aplicarMapeos)
   const A = b.art.map(r => ({cod: r[0], nombre: r[1], marca: r[2], marcaDs: r[3] || "", cal: r[4], calDs: r[5], sabor: r[6],
@@ -391,9 +407,10 @@ function armarModelo(docs) {
       ci[i] = c; ai[i] = a; hl[i] = d.h[i]; pos[i] = d.p[i];
     }
     M[d.mes] = {n, ci, ai, hl, pos, neto, netoUN: d.netoUN || {}};
+    if (d.h0) { M[d.mes].hlC = hl; M[d.mes].posC = pos; M[d.mes].hl0 = Float64Array.from(d.h0); M[d.mes].pos0 = Uint8Array.from(d.p0); }
   }
   C.forEach(c => c.label = `${c.cod} - ${c.razon}`);
-  D.A = A; D.C = C; D.M = M; D.meses = Object.keys(M).sort(); D.cliIdx = cliIdx; D.artIdx = artIdx;
+  D.A = A; D.C = C; D.M = M; D.meses = Object.keys(M).sort(); D.mesesTodos = D.meses; D.cliIdx = cliIdx; D.artIdx = artIdx;
   // día x vendedor del comprobante x marca x calibre x UN: un documento por mes ("dia_AAAA-MM")
   D.diaMes = {};
   for (const [k, d] of Object.entries(docs)) if (k.startsWith("dia_") && d && d.filas) D.diaMes[d.mes || k.slice(4)] = d;
@@ -2681,16 +2698,36 @@ function columnasAjustables(raiz) {
     });
   });
 }
+// ---- botón Pedidos: con o sin el día de los pedidos (el corte D+1 que trae el cierre)
+let PED = (() => { try { return localStorage.getItem("tablero_ped") || "sin"; } catch (e) { return "sin"; } })();
+const diaAntes = iso => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); };
+function aplicarPedidos() {
+  const sin = D.pedidosReal && PED === "sin";
+  D.hoy = sin ? diaAntes(D.corteReal) : D.corteReal; D.conPedidos = D.pedidosReal && !sin;
+  D.mesActual = D.hoy.slice(0, 7);
+  D.sinPedidosParcial = false;
+  for (const [mes, m] of Object.entries(D.M)) {
+    if (!m.hl0) { if (sin && mes === D.corteReal.slice(0, 7)) D.sinPedidosParcial = true; continue; }
+    m.hl = sin ? m.hl0 : m.hlC; m.pos = sin ? m.pos0 : m.posC;
+  }
+  D.meses = D.mesesTodos.filter(m => m <= D.mesActual || !sin);    // si el día de los pedidos era el 1°, ese mes no existe todavía
+}
+function pintarEstado() {
+  const dsem = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][new Date(D.hoy + "T12:00:00").getDay()];
+  $("#estado").innerHTML = `Datos hasta el <b>${dsem} ${D.hoy.split("-").reverse().join("/")}</b>${D.conPedidos ? ' <span class="pill">incluye pedidos de ese día</span>' : ""}`
+    + (D.pedidosReal && !D.conPedidos ? ' <span class="pill" style="background:#eef1f5;color:#444">sin los pedidos del ' + D.corteReal.split("-").reverse().slice(0, 2).join("/") + '</span>' : "")
+    + ` · actualizado ${(D.metaFB?.actualizado || D.base.generado).slice(11, 16)} hs${D.origen === "Firebase" ? "" : " · " + D.origen}`;
+}
 function iniciar(docs, origen, extra = {}) {
   armarModelo(docs);
+  D.origen = origen; aplicarPedidos();
   prepararPlanificador(extra.planificador);
   aplicarMapeos(extra.mapeos);
   D.esAdmin = !!extra.esAdmin; D.usuarios = extra.usuarios || null; D.estado = extra.estado || null; D.metaFB = extra.meta || null;
   MES = D.meses.includes(D.mesActual) ? D.mesActual : D.meses[D.meses.length - 1]; MESES = [MES];
   try { const p = localStorage.getItem("tablero_pag"); if (p && PAGINAS[p]) PAG = p; } catch {}
   aplicarFiltros();
-  const dsem = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][new Date(D.hoy + "T12:00:00").getDay()];
-  $("#estado").innerHTML = `Datos hasta el <b>${dsem} ${D.hoy.split("-").reverse().join("/")}</b>${D.conPedidos ? ' <span class="pill">incluye pedidos de ese día</span>' : ""} · actualizado ${(D.metaFB?.actualizado || D.base.generado).slice(11, 16)} hs${origen === "Firebase" ? "" : " · " + origen}`;
+  pintarEstado();
   ["#pantallaLogin", "#pantallaArchivo", "#cargando"].forEach(s => $(s).classList.add("hidden"));
   $("#app").classList.remove("hidden");
   refrescar();
