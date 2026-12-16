@@ -268,7 +268,7 @@ const CNC_DEF = {
   "CNC UNG": a => a.un === 3, "CNC GATORADE": a => a.marcaDs === "GATORADE",
   "CNC RED BULL": a => a.un === 3 && a.marca === 358, "CNC H2OH": a => a.marca === 95,
 };
-const UN_EXCLUIR_CCC_MES = ["VINO", "ADYACENCIAS", "MARKETPLACE ALIMENTOS", ""];
+const UN_EXCLUIR_CCC_MES = [];     // ahora entran todas las unidades de negocio
 const SERIES = ["--s1","--s2","--s3","--s4","--s5","--s6","--s7"].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
 const OTROS_COLOR = getComputedStyle(document.documentElement).getPropertyValue("--s8").trim();
 const MESES_TXT = ["", "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
@@ -285,6 +285,7 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 const nf1 = new Intl.NumberFormat("es-AR", {minimumFractionDigits: 1, maximumFractionDigits: 1});
+const nf2 = new Intl.NumberFormat("es-AR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const nf0 = new Intl.NumberFormat("es-AR", {maximumFractionDigits: 0});
 const fHL = v => v == null || isNaN(v) || Math.abs(v) < 0.05 ? "" : nf1.format(v);
 const fInt = v => v == null || isNaN(v) || v === 0 ? "" : nf0.format(v);
@@ -469,7 +470,7 @@ function aFirestore(parcial) {
 // Aplica las listas de AJUSTES (marcas agrupadas, supervisores, canales, TOP, P1&P4, días)
 function aplicarMapeos(mp) {
   mp = desdeFirestore(mp);
-  D.mapeos = {marcas: mp.marcas || [], supervisores: mp.supervisores || [], canales: mp.canales || [], top: mp.top || [], p1p4: mp.p1p4 || [], dias: mp.dias || [], objExtra: mp.objExtra || {}, objMes: mp.objMes || {}};
+  D.mapeos = {marcas: mp.marcas || [], supervisores: mp.supervisores || [], canales: mp.canales || [], top: mp.top || [], p1p4: mp.p1p4 || [], dias: mp.dias || [], objExtra: mp.objExtra || {}, objMes: mp.objMes || {}, objKpi: mp.objKpi || {}};
   const mMarca = new Map(D.mapeos.marcas.map(r => [norm(r[0]), r])), mSup = new Map(D.mapeos.supervisores.filter(r => r[1]).map(r => [norm(r[0]), r[1]]));
   const mCanal = new Map(D.mapeos.canales.filter(r => r[1]).map(r => [norm(r[0]), r[1]]));
   const top = new Set(D.mapeos.top.map(Number)), p1 = new Set(D.mapeos.p1p4.map(Number));
@@ -831,6 +832,133 @@ function tablaKPI(kpis, conBD, mes) {
   return {raiz: T.raiz, vals, cols, vacio: acc => acc.n === 0, orden: 0, conNodo: true, niveles: ["sup", "vend", "cli"]};
 }
 
+// ============================================================================ KPIs con objetivo (Distribuidor / Reuniones semanales / Bonus)
+// tipo: ccc = clientes con compra · tbd = suma por cliente de los artículos distintos · vol = HL
+//       ratio = SKU x PDV (artículos distintos / clientes con compra) · conv = convivencia Pepsi 1,5 L + 2 L
+const esPepsiMarca = a => a.un === 3 && /^PEPSI( BLACK)?$/i.test((a.marcaDs || "").trim());
+const KPI_OBJ = {
+  "CCC CZA":         {t: "CCC CZA", tipo: "ccc", f: a => a.un === 1, legacy: "CCC CZA"},
+  "CCC UNG":         {t: "CCC UNG", tipo: "ccc", f: a => a.un === 3, legacy: "CCC UNG"},
+  "SKU STELLA":      {t: "SKU x PDV Stella", tipo: "ratio", f: a => a.un === 1 && /^STELLA/i.test(a.marcaDs || "")},
+  "TBD LATONES":     {t: "TBD Latones", tipo: "tbd", f: a => a.cal === 566},
+  "CCC BC":          {t: "CCC BC", tipo: "ccc", f: a => [88, 356, 531, 609, 817, 172, 775].includes(a.marca), legacy: "CCC BC"},
+  "CCC GTD":         {t: "CCC GTD", tipo: "ccc", f: a => a.marcaDs === "GATORADE", legacy: "CCC GATORADE"},
+  "CCC CZA REU":     {t: "CCC CZA", tipo: "ccc", f: a => a.un === 1},
+  "CCC PURE GOLD":   {t: "CCC Pure Gold", tipo: "ccc", f: a => a.marca === 817, legacy: "CCC PURE GOLD"},
+  "CCC BRAHMA FT":   {t: "CCC Brahma FT", tipo: "ccc", f: a => /^BRAHMA FT/i.test(a.marcaDs || "")},
+  "CCC LATITAS 269": {t: "CCC Latitas 269", tipo: "ccc", f: a => a.un === 1 && a.cal === 205},
+  "CCC RED BULL":    {t: "CCC Red Bull", tipo: "ccc", f: a => a.un === 3 && a.marca === 358, legacy: "CCC RED BULL"},
+  "CCC H2OH":        {t: "CCC H2Oh", tipo: "ccc", f: a => a.marca === 95, legacy: "CCC H2Oh"},
+  "CCC CONVIVENCIA": {t: "CCC Conviv. Pepsi 1,5+2 L", tipo: "conv", f: a => esPepsiMarca(a) ? (/^1500/.test(a.calDs || "") ? 1 : /^(2000|2250)/.test(a.calDs || "") ? 2 : 0) : 0},
+  "CCC ANDES":       {t: "CCC Andes Origen", tipo: "ccc", f: a => a.un === 1 && /^ANDES ORIGEN/i.test(a.marcaDs || "")},
+  "TBD ANDES":       {t: "TBD Andes Origen", tipo: "tbd", f: a => a.un === 1 && /^ANDES ORIGEN/i.test(a.marcaDs || "")},
+  "VOL ANDES":       {t: "VOL Andes Origen (HL)", tipo: "vol", f: a => a.un === 1 && /^ANDES ORIGEN/i.test(a.marcaDs || "")},
+};
+const KPI_GRUPOS = [
+  {k: "dist", t: "KPIs Distribuidor", ids: ["CCC CZA", "CCC UNG", "SKU STELLA", "TBD LATONES", "CCC BC", "CCC GTD"]},
+  {k: "reu", t: "KPIs Reuniones semanales", ids: ["CCC CZA REU", "CCC PURE GOLD", "CCC BRAHMA FT", "CCC LATITAS 269", "CCC RED BULL", "CCC H2OH", "CCC CONVIVENCIA"]},
+  {k: "bonus", t: "KPIs Semanales bonus", ids: ["CCC ANDES", "TBD ANDES", "VOL ANDES"]},
+];
+const CNC_CZA_IDS = ["CCC CZA", "CCC BC", "CCC PURE GOLD", "CCC BRAHMA FT", "CCC LATITAS 269", "CCC ANDES"];
+const CNC_UNG_IDS = ["CCC UNG", "CCC GTD", "CCC RED BULL", "CCC H2OH", "CCC CONVIVENCIA"];
+const fRatio = v => v == null || !isFinite(v) ? "" : nf2.format(v);
+const fmtKpi = d => d.tipo === "vol" ? fHL : d.tipo === "ratio" ? fRatio : fInt;
+function kpiCalc(ids) {
+  const defs = ids.map(id => KPI_OBJ[id]);
+  return {ids, defs, flags: D.A.map(a => defs.map(d => +d.f(a) || 0))};
+}
+// por cliente: s = HL (en conv: 1,5 L), s2 = HL 2 L (conv), k = artículos distintos con compra
+function kpiClientes(K, m, opts) {
+  const n = K.defs.length, out = new Map();
+  scan(m, (c, a, h) => {
+    const fl = K.flags[a]; let r = out.get(c);
+    for (let j = 0; j < n; j++) {
+      const f = fl[j]; if (!f) continue;
+      if (!r) { r = {s: new Float64Array(n), s2: new Float64Array(n), k: new Float64Array(n)}; out.set(c, r); }
+      if (K.defs[j].tipo === "conv") { if (f === 1) r.s[j] += h; else r.s2[j] += h; }
+      else { r.s[j] += h; if (h > 0) r.k[j]++; }
+    }
+  }, opts);
+  return out;
+}
+// valor de un cliente en el KPI j: [valor, artículos (solo ratio)]
+function kpiValor(d, r, j) {
+  switch (d.tipo) {
+    case "ccc": return [r.s[j] > 0 ? 1 : 0, 0];
+    case "conv": return [r.s[j] > 0 && r.s2[j] > 0 ? 1 : 0, 0];
+    case "tbd": return [r.s[j] > 0 ? r.k[j] : 0, 0];
+    case "vol": return [r.s[j], 0];
+    case "ratio": return r.s[j] > 0 ? [1, r.k[j]] : [0, 0];
+  }
+  return [0, 0];
+}
+// objetivo de un vendedor (Ajustes → Objetivos KPIs; si el mes no tiene, los del Excel viejo)
+const objKpiMes = m => (D.mapeos.objKpi || {})[m] || null;
+function objVendKpi(m, id, label) {
+  const ok = objKpiMes(m), d = KPI_OBJ[id];
+  if (ok && ok.tot && ok.tot[id] != null) {
+    const v = ok.vend?.[id]?.[norm(label)];
+    return v ?? null;
+  }
+  if (d.legacy) { const x = D.obj.get(`${m}|V|${norm(label)}`); return x?.[d.legacy] ?? null; }
+  return null;
+}
+function tablaObjKPI(ids, mes) {
+  const K = kpiCalc(ids), n = ids.length, ms = mesesDe(mes);
+  const T = arbol(["sup", "vend", "cli"], () => ({v: new Float64Array(n), b: new Float64Array(n), n: 0}));
+  D.C.forEach((cl, c) => { if (!cliOk[c] || cl.fantasma || cl.anulado === "SI") return; for (const nd of T.nodos(c, 0)) nd.acc.n++; });
+  for (const m of ms) for (const [c, r] of kpiClientes(K, m)) {
+    const real = !D.C[c].fantasma;
+    const vs = K.defs.map((d, j) => d.tipo === "vol" || real ? kpiValor(d, r, j) : [0, 0]);
+    for (const nd of T.nodos(c, 0)) vs.forEach(([v, b], j) => { nd.acc.v[j] += v; nd.acc.b[j] += b; });
+  }
+  const cache = new Map();
+  const objNodo = (nd, j) => {
+    const d = K.defs[j], id = ids[j];
+    if (nd.nivel === 2) return null;
+    if (d.tipo === "ratio") {   // SKU x PDV: el objetivo es el mismo número en todos los niveles
+      const m = ms[ms.length - 1];
+      if (nd.nivel === 1) return objVendKpi(m, id, nd.label);
+      if (nd.nivel === 0 && ![...nd.kids.values()].some(h => objVendKpi(m, id, h.label) != null)) return null;    // OTRO: sin objetivo
+      const ok = objKpiMes(m); return ok?.tot?.[id] ?? (nd.nivel === 0 ? [...nd.kids.values()].map(h => objVendKpi(m, id, h.label)).find(x => x != null) ?? null : null);
+    }
+    const key = nd; let o = cache.get(key); if (!o) cache.set(key, o = []);
+    if (o[j] !== undefined) return o[j];
+    let x = null;
+    if (nd.nivel === 1) { for (const m of ms) { const v = objVendKpi(m, id, nd.label); if (v != null) x = (x || 0) + v; } }
+    else for (const h of nd.kids.values()) { const v = objNodo(h, j); if (v != null) x = (x || 0) + v; }
+    return (o[j] = x);
+  };
+  const cols = [];
+  K.defs.forEach(d => { cols.push({t: d.t, f: fmtKpi(d), grp: true, peso: d.tipo !== "ratio"}, {t: "% obj", f: fPct, cls: clsObj}); });
+  const vals = (acc, nd) => {
+    const out = [];
+    K.defs.forEach((d, j) => {
+      const val = d.tipo === "ratio" ? (acc.v[j] ? acc.b[j] / acc.v[j] : null) : acc.v[j];
+      const ob = objNodo(nd, j);
+      out.push(val, ob && val != null ? val / ob : null);
+    });
+    return out;
+  };
+  return {raiz: T.raiz, vals, cols, vacio: acc => acc.n === 0 && !acc.v.some(x => x), orden: 0, conNodo: true, niveles: ["sup", "vend", "cli"]};
+}
+// CNC de los KPIs de clientes: clientes activos que no compraron
+function tablaCNCobj(ids, mes) {
+  const K = kpiCalc(ids), n = ids.length, compra = new Map();
+  for (const m of mesesDe(mes)) for (const [c, r] of kpiClientes(K, m)) {
+    let x = compra.get(c); if (!x) compra.set(c, x = new Uint8Array(n));
+    K.defs.forEach((d, j) => { if (kpiValor(d, r, j)[0] > 0) x[j] = 1; });
+  }
+  const T = arbol(["sup", "vend", "cli"], () => ({k: new Float64Array(n), n: 0}));
+  D.C.forEach((cl, c) => {
+    if (!cliOk[c] || cl.fantasma || cl.anulado === "SI") return;
+    const r = compra.get(c);
+    for (const nd of T.nodos(c, 0)) { for (let j = 0; j < n; j++) if (!r || !r[j]) nd.acc.k[j]++; nd.acc.n++; }
+  });
+  return {raiz: T.raiz, vals: acc => [acc.n, ...acc.k], cols: [{t: "Clientes", f: fIntZ, peso: true}, ...K.defs.map(d => ({t: "CNC " + d.t.replace(/^CCC /, ""), f: fInt, cls: () => "cnc", peso: true}))],
+          vacio: acc => acc.n === 0, orden: 1, hojaFmt: (v, j) => j === 0 ? "" : v ? "✕" : "", niveles: ["sup", "vend", "cli"]};
+}
+
 // ---- CNC: clientes activos que no compraron
 function tablaCNC(claves, mes) {
   const defs = claves.map(k => CNC_DEF[k]);
@@ -1074,20 +1202,19 @@ function mixTiles(mes) {
   return [tile("Mix Premium", fPct(cza ? prem / cza : null), "HL premium / HL cerveza"), tile("Mix Core + Value", fPct(cza ? cv / cza : null), "HL core+value / HL cerveza"), tile("Mix TOP", fPct(ung ? topv / ung : null), "HL TOP / HL UNG")];
 }
 
-const KPIS_CZA = ["CCC CZA", "CCC LATONES", "CCC LATITAS", "CCC BC", "CCC PURE GOLD", "CCC MICHELOB", "CCC 0.0"];
+// las 3 tablas de KPIs con objetivo (Principal y Seguimiento objetivos)
+function tablasKpiObj(mes) {
+  const sinObj = !mesesDe(mes).some(m => objKpiMes(m));
+  return el("div", {class: "grid"}, ...KPI_GRUPOS.map((g, i) => tablaC(g.t, i === 0 ? "real y % del objetivo" + (sinObj ? " · este mes no tiene objetivos cargados en Ajustes" : "") : "",
+    () => tablaObjKPI(g.ids, mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true})));
+}
 const PAGINAS = {
   principal: {t: "Principal", multi: true, r(mes) {
     const p = el("div");
     p.append(tiles(mes));
-    p.append(el("div", {class: "grid"},
-      tablaC("KPIs Cerveza", "clientes con compra y % del objetivo", () => tablaKPI(KPIS_CZA, false, mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true}),
-      tablaC("KPIs UNG", "", () => tablaKPI(["CCC UNG", "CCC H2OH", "CCC PEPSI BLACK"], true, mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true}),
-    ));
-    const g2 = el("div", {class: "grid g2", style: "margin-top:14px"});
-    g2.append(tablaC("CCC P1 & P4 VALUE", "Quilmes 1890 por calibre", () => tablaP1P4(mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true}));
+    p.append(tablasKpiObj(mes));
     const ul = ultimoMes(mes), meses = D.meses.filter(m => m <= ul && m > sumarMes(ul, -12));
-    g2.append(tablaC("CCC por mes y unidad de negocio", "últimos 12 meses", () => tablaCCCMes(meses), {col1: "Unidad de negocio", alto: 380}));
-    p.append(g2);
+    p.append(el("div", {style: "margin-top:14px"}, tablaC("CCC por mes y unidad de negocio", "últimos 12 meses · todas las unidades de negocio", () => tablaCCCMes(meses), {col1: "Unidad de negocio", alto: 420})));
     return p;
   }},
   performance: {t: "Performance HL", multi: true, r(mes) {
@@ -1135,15 +1262,11 @@ const PAGINAS = {
   }},
   objetivos: {t: "Seguimiento objetivos", multi: true, r(mes) {
     const p = el("div");
-    p.append(el("div", {class: "grid"},
-      tablaC("KPIs Cerveza", "clientes con compra y % del objetivo", () => tablaKPI(KPIS_CZA, false, mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true}),
-      tablaC("KPIs UNG", "", () => tablaKPI(["CCC UNG", "CCC H2OH", "CCC GATORADE", "CCC RED BULL"], true, mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true}),
-      tablaC("CCC P1 & P4 VALUE", "Quilmes 1890 por calibre", () => tablaP1P4(mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true}),
-    ));
+    p.append(tablasKpiObj(mes));
     const nota = `Clientes activos (no anulados) de la cartera filtrada que NO compraron en ${esP(mes) ? "todo el período" : "el mes"}. En cada cliente, ✕ = no compró.`;
-    p.append(el("div", {class: "grid g2", style: "margin-top:14px"},
-      tablaC("CNC · Cerveza", "clientes no compradores", () => tablaCNC(["CNC CZA", "CNC LATONES", "CNC INNOV CORE", "CNC 0.0", "CNC MICHELOB", "CNC PURE GOLD"], mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true, nota}),
-      tablaC("CNC · UNG", "clientes no compradores", () => tablaCNC(["CNC UNG", "CNC GATORADE", "CNC RED BULL", "CNC H2OH"], mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true, nota}),
+    p.append(el("div", {class: "grid", style: "margin-top:14px"},
+      tablaC("CNC · Cerveza", "clientes no compradores de los KPIs del mes", () => tablaCNCobj(CNC_CZA_IDS, mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true, nota}),
+      tablaC("CNC · UNG", "clientes no compradores de los KPIs del mes", () => tablaCNCobj(CNC_UNG_IDS, mes), {col1: "Supervisor / Vendedor / Cliente", buscar: true, nota}),
     ));
     return p;
   }},
@@ -2380,6 +2503,137 @@ function pendientes() {
   return {marcas, vend: [...vend.entries()], subs: [...subs.entries()], objMal, arts, fantHL, fantN: fantN.size};
 }
 
+// ---------- Objetivos de KPIs del mes (Distribuidor / Reuniones / Bonus) y su reparto por vendedor
+// Vendedores que reciben objetivo: los de todos los supervisores menos OTRO (cartera activa del maestro)
+function vendedoresConObjetivo() {
+  const out = new Map();
+  D.C.forEach((cl, c) => {
+    if (cl.fantasma || cl.anulado === "SI" || !cl.vend || cl.vend === "(sin vendedor)" || norm(cl.sup) === "OTRO") return;
+    const k = norm(cl.vend); let v = out.get(k);
+    if (!v) out.set(k, v = {k, label: cl.vend, sup: cl.sup, cli: new Set()});
+    v.cli.add(c);
+  });
+  return [...out.values()].sort((a, b) => a.sup.localeCompare(b.sup) || a.label.localeCompare(b.label));
+}
+// Reparto: base = promedio de los 3 meses anteriores de cada vendedor; lo que falta para llegar al total se
+// reparte según los clientes activos que el mes pasado NO compraron ese KPI (se le exige más a quien tiene más
+// clientes sin compra). En CCC nadie puede tener más objetivo que clientes activos. SKU x PDV: el mismo para todos.
+function repartirKpis(mes, totales) {
+  const vend = vendedoresConObjetivo(), vi = new Map(vend.map((v, i) => [v.k, i]));
+  const ids = Object.keys(totales).filter(id => totales[id] > 0), K = kpiCalc(ids);
+  const prev = [-3, -2, -1].map(n => sumarMes(mes, n)).filter(m => D.M[m]);
+  const base = ids.map(() => new Float64Array(vend.length)), sin = ids.map(() => new Float64Array(vend.length));
+  const vendDe = c => vi.get(norm(D.C[c].vend));
+  for (const m of prev) for (const [c, r] of kpiClientes(K, m, {ignorarArt: true, ignorarCli: true})) {
+    const i = vendDe(c); if (i === undefined || D.C[c].fantasma) continue;
+    K.defs.forEach((d, j) => { base[j][i] += kpiValor(d, r, j)[0] / prev.length; });
+  }
+  const ult = prev.length ? kpiClientes(K, prev[prev.length - 1], {ignorarArt: true, ignorarCli: true}) : new Map();
+  vend.forEach((v, i) => { for (const c of v.cli) { const r = ult.get(c); K.defs.forEach((d, j) => { if (!r || !kpiValor(d, r, j)[0]) sin[j][i]++; }); } });
+  const res = {};
+  K.defs.forEach((d, j) => {
+    const id = ids[j], T = totales[id];
+    if (d.tipo === "ratio") { res[id] = Object.fromEntries(vend.map(v => [v.k, T])); return; }
+    const b = [...base[j]], nb = [...sin[j]], B = b.reduce((x, y) => x + y, 0);
+    let o;
+    if (T <= B || !B) o = B ? b.map(x => x * T / B) : vend.map(() => T / vend.length);
+    else {
+      const extra = T - B, NB = nb.reduce((x, y) => x + y, 0);
+      o = b.map((x, i) => x + extra * (NB ? nb[i] / NB : x / B));
+      if (d.tipo === "ccc" || d.tipo === "conv") {     // tope: clientes activos de cada vendedor
+        for (let it = 0; it < 5; it++) {
+          let sobra = 0; const libres = [];
+          o = o.map((x, i) => { const tope = vend[i].cli.size; if (x > tope) { sobra += x - tope; return tope; } if (x < tope) libres.push(i); return x; });
+          if (sobra < 0.01 || !libres.length) break;
+          const pl = libres.reduce((t, i) => t + (nb[i] || 1), 0);
+          libres.forEach(i => { o[i] += sobra * (nb[i] || 1) / pl; });
+        }
+      }
+    }
+    // redondeo que respeta el total (enteros; volumen con 1 decimal)
+    const esc = d.tipo === "vol" ? 10 : 1, tot = Math.round(T * esc);
+    const piso = o.map(x => Math.floor(x * esc)); let falta = tot - piso.reduce((x, y) => x + y, 0);
+    o.map((x, i) => [x * esc - piso[i], i]).sort((a, c) => c[0] - a[0]).forEach(([, i]) => { if (falta > 0) { piso[i]++; falta--; } });
+    res[id] = Object.fromEntries(vend.map((v, i) => [v.k, piso[i] / esc]));
+  });
+  return {vend, res, base, sin, ids, prev};
+}
+function editorObjKpi() {
+  const pg = PAGINAS.ajustes;
+  const meses = []; for (let n = -3; n <= 1; n++) meses.push(sumarMes(D.mesActual, n));
+  if (!pg.mesKpi || !meses.includes(pg.mesKpi)) pg.mesKpi = D.mesActual;
+  const M = pg.mesKpi, ok = objKpiMes(M) || {tot: {}, vend: {}};
+  const card = el("div", {class: "card", style: "margin-top:14px"});
+  const sm = el("select", {class: "inp", style: "width:auto", onchange: e => { pg.mesKpi = e.target.value; pg.borradorKpi = null; refrescar(); }});
+  meses.forEach(m => sm.append(el("option", {value: m}, mesTxtLargo(m))));
+  sm.value = M;
+  card.append(el("h3", {}, "Objetivos KPIs del mes", el("span", {class: "sub"}, "Distribuidor, Reuniones semanales y Bonus: cargás el total y se reparte entre los vendedores")), el("div", {style: "margin:6px 0 10px"}, sm));
+  // borrador en memoria hasta guardar
+  if (!pg.borradorKpi || pg.borradorKpi.mes !== M) pg.borradorKpi = {mes: M, tot: {...(ok.tot || {})}, vend: JSON.parse(JSON.stringify(ok.vend || {})), info: null};
+  const B = pg.borradorKpi;
+  const totInp = {};
+  const gTot = el("div", {class: "grid g2", style: "gap:10px"});
+  for (const g of KPI_GRUPOS) {
+    const box = el("div", {style: "border:1px solid #e3e6ea;border-radius:8px;padding:8px 10px"}, el("b", {}, g.t));
+    for (const id of g.ids) {
+      const i = el("input", {class: "inp", type: "text", inputmode: "decimal", style: "width:90px;text-align:right", value: B.tot[id] != null ? String(B.tot[id]).replace(".", ",") : ""});
+      i.oninput = () => { const v = parseNum(i.value); if (i.value.trim()) B.tot[id] = v; else delete B.tot[id]; };
+      totInp[id] = i;
+      box.append(el("div", {style: "display:flex;justify-content:space-between;align-items:center;margin-top:4px;gap:8px"}, el("span", {}, KPI_OBJ[id].t), i));
+    }
+    gTot.append(box);
+  }
+  card.append(gTot);
+  card.append(el("div", {class: "nota", style: "margin-top:8px"}, "Reparto: cada vendedor arranca con su promedio de los 3 meses anteriores; lo que falta para llegar al total se reparte según los clientes activos que el mes pasado no compraron ese KPI (se le exige más a quien tiene más clientes sin compra). En CCC nadie recibe más que sus clientes activos. SKU x PDV es el mismo para todos. Los vendedores de OTRO no tienen objetivo. Después del reparto podés corregir cualquier número a mano."));
+  const ids = KPI_GRUPOS.flatMap(g => g.ids);
+  const grilla = el("div");
+  const pintarGrilla = () => {
+    grilla.innerHTML = "";
+    const vend = vendedoresConObjetivo(), conVal = ids.filter(id => B.tot[id] != null);
+    if (!conVal.length) { grilla.append(el("div", {class: "nota"}, "Cargá los totales y tocá “Repartir entre vendedores”.")); return; }
+    const info = B.info;
+    const filas = vend.map(v => [el("span", {style: "white-space:nowrap"}, v.label), el("span", {style: "color:#888;white-space:nowrap"}, v.sup), ...conVal.map(id => {
+      const val = B.vend[id]?.[v.k];
+      const i = el("input", {class: "inp", type: "text", inputmode: "decimal", style: "width:64px;min-width:0;text-align:right", value: val != null ? String(val).replace(".", ",") : ""});
+      if (info) { const j = info.ids.indexOf(id), x = info.vend.findIndex(w => w.k === v.k); if (j >= 0 && x >= 0) i.title = `promedio ${info.prev.map(mesTxt).join(", ")}: ${nf1.format(info.base[j][x])} · clientes activos sin compra el mes pasado: ${info.sin[j][x]} · clientes activos: ${v.cli.size}`; }
+      i.oninput = () => { (B.vend[id] = B.vend[id] || {})[v.k] = parseNum(i.value); sumar(); };
+      return i;
+    })]);
+    const sumas = conVal.map(id => el("b", {}));
+    const sumar = () => conVal.forEach((id, j) => {
+      if (KPI_OBJ[id].tipo === "ratio") { sumas[j].textContent = "—"; return; }
+      const t = vend.reduce((x, v) => x + (+B.vend[id]?.[v.k] || 0), 0);
+      sumas[j].textContent = (KPI_OBJ[id].tipo === "vol" ? nf1 : nf0).format(t); sumas[j].style.color = Math.abs(t - B.tot[id]) < 0.05 ? "#1a7f37" : "#c62828";
+      sumas[j].title = "objetivo total: " + B.tot[id];
+    });
+    filas.push([el("b", {}, "Suma vendedores"), "", ...sumas]);
+    sumar();
+    grilla.append(tablaSimple(["Vendedor", "Supervisor", ...conVal.map(id => KPI_OBJ[id].t)], filas, 520));
+  };
+  pintarGrilla();
+  const repartir = () => {
+    const tot = Object.fromEntries(Object.entries(B.tot).filter(([, v]) => v > 0));
+    const r = repartirKpis(M, tot);
+    B.vend = r.res; B.info = r; pintarGrilla();
+    mostrarAviso(`Repartido entre ${r.vend.length} vendedores con el promedio de ${r.prev.map(mesTxt).join(", ")}. Revisá y guardá.`);
+  };
+  const guardar = () => {
+    const tot = Object.fromEntries(Object.entries(B.tot).filter(([, v]) => v != null));
+    const vend = {}; for (const id of Object.keys(tot)) vend[id] = B.vend[id] || {};
+    guardarMapeos({objKpi: {...(D.mapeos.objKpi || {}), [M]: {tot, vend, guardado: new Date().toISOString().slice(0, 16)}}});
+  };
+  const borrar = () => { const o = {...(D.mapeos.objKpi || {})}; delete o[M]; pg.borradorKpi = null; guardarMapeos({objKpi: o}); };
+  let armado = false;
+  const bBorrar = el("button", {class: "btn", onclick: () => { if (!armado) { armado = true; bBorrar.textContent = "¿Seguro? tocá de nuevo para borrar"; return; } borrar(); }}, "Borrar objetivos del mes");
+  card.append(el("div", {style: "display:flex;gap:8px;margin:10px 0;flex-wrap:wrap"},
+    el("button", {class: "btn", onclick: repartir}, "Repartir entre vendedores"),
+    el("button", {class: "btn prim", onclick: guardar}, "Guardar"),
+    objKpiMes(M) ? bBorrar : null,
+    el("span", {class: "nota", style: "margin:0;align-self:center"}, objKpiMes(M) ? `Guardado ${String(objKpiMes(M).guardado || "").replace("T", " ")}` : "Este mes todavía no tiene objetivos guardados.")));
+  card.append(grilla);
+  return card;
+}
+
 PAGINAS.ajustes = {t: "⚙ Ajustes", soloAdmin: true, sinFiltros: true, lista: "marcas", r() {
   const p = el("div"); const pg = this; const P = pendientes();
   if (LOCAL()) p.append(el("div", {class: "nota", style: "background:#fff6db;border:1px solid #f2d27a;padding:8px 12px;border-radius:6px;margin-bottom:12px"},
@@ -2441,6 +2695,7 @@ PAGINAS.ajustes = {t: "⚙ Ajustes", soloAdmin: true, sinFiltros: true, lista: "
   listas.append(editorLista(pg.lista));
   p.append(listas);
 
+  p.append(editorObjKpi());
   p.append(editorWapi());
 
   // ---------- usuarios y corridas
@@ -2575,11 +2830,10 @@ const INFO = {
     tablas: [["Resumen del mes", "Una fila por segmento (CVZ CMQ, Premium, Core+Value, UNG, etc.): objetivo, real, % de avance, tendencia al cierre, y la comparación contra el mes anterior y el año anterior.", "Si con el ritmo actual se llega al objetivo (tendencia ≥ objetivo) y cuánto hay que vender por día hábil para llegar (media necesaria vs media real)."],
              ["Venta por día", "Cada día del mes con su venta por segmento.", "Días flojos o picos (feriados, acciones, cortes de entrega) y cómo viene la semana."]],
     tips: ["Usa su propio selector de mes y no tiene en cuenta los filtros de arriba.", "En el mes en curso “Tendencia” es la proyección al cierre según los días hábiles transcurridos."]},
-  principal: {que: "La foto general del período: volumen, clientes compradores y el cumplimiento de los KPIs de cobertura con sus objetivos.",
+  principal: {que: "La foto general del período: volumen, clientes compradores y el avance de los KPIs del mes contra sus objetivos.",
     tablas: [["Tarjetas de arriba", "HL del período, tendencia al cierre, variación contra el año pasado y el período anterior, y clientes con compra.", "En 5 segundos: si vamos mejor o peor que el año pasado y que el mes anterior."],
-             ["KPIs Cerveza / KPIs UNG", "Supervisor → vendedor → cliente. Cada KPI muestra los clientes que compraron (CCC) y el % del objetivo (verde ≥ 100%, amarillo ≥ 90%, rojo < 90%).", "Qué vendedor está lejos del objetivo en cada KPI y, abriendo, qué clientes ya compraron. Con varios meses se suma el KPI de cada mes contra la suma de los objetivos."],
-             ["CCC P1 & P4 VALUE", "Clientes P1/P4 que compraron Quilmes 1890, por calibre.", "La cobertura del portafolio Value en los clientes clave."],
-             ["CCC por mes y unidad de negocio", "Clientes con compra de cada unidad de negocio en los últimos 12 meses.", "Si la base de compradores crece o se achica, mes a mes."]]},
+             ["KPIs Distribuidor / Reuniones semanales / Semanales bonus", "Supervisor → vendedor → cliente. Cada KPI muestra el real y el % del objetivo (verde ≥ 100%, amarillo ≥ 90%, rojo < 90%). CCC = clientes con compra; TBD = suma por cliente de los artículos distintos; SKU x PDV = artículos distintos de Stella ÷ clientes que compraron Stella; VOL = HL.", "Qué vendedor está lejos del objetivo en cada KPI y, abriendo, qué clientes ya compraron. Los objetivos se cargan y reparten en ⚙ Ajustes → Objetivos KPIs del mes."],
+             ["CCC por mes y unidad de negocio", "Clientes con compra de cada unidad de negocio (todas) en los últimos 12 meses.", "Si la base de compradores crece o se achica, mes a mes."]]},
   performance: {que: "El volumen (HL) del período contra el año pasado (LY) y el mes/período anterior (LM/PA), abierto por vendedor, marca, canal, calibre y cliente.",
     tablas: [["Supervisor · Vendedor", "HL LY, HL LM, HL del mes, tendencia y las variaciones. Abrí un supervisor para ver sus vendedores.", "Quién crece y quién cae. En modo Peso: cuánto pesa cada vendedor en su mesa y cada mesa en la distribuidora."],
              ["Unidad de negocio · Marca", "Cerveza → segmento (Value/Core/Premium) → marca agrupada → marca; las otras unidades → marca agrupada → marca.", "Qué marcas explican la suba o la caída. En modo Peso: el peso de Andes dentro de Core, de Core dentro de la cerveza y de la cerveza dentro del total."],
@@ -2603,11 +2857,11 @@ const INFO = {
              ["Calibres", "Lo mismo por calibre.", "Si la caída es de un envase en particular."],
              ["Supervisor · Vendedor · Cliente", "Abierto por segmento (cerveza), TOP/FAM (UNG) o unidad de negocio (otras).", "Los clientes concretos que dejaron de comprar o compran menos, para armar el plan de acción."]],
     tips: ["Arriba elegís la unidad de negocio y si ver volumen (HL) o clientes (CCC).", "Ordená por la variación (clic en el título) para tener las caídas más grandes arriba."]},
-  objetivos: {que: "El cumplimiento de los objetivos de cobertura (CCC) y los clientes que todavía no compraron (CNC).",
-    tablas: [["KPIs Cerveza / UNG", "Clientes con compra por KPI y % del objetivo, por supervisor → vendedor → cliente.", "Qué KPI está atrasado y en qué vendedor."],
-             ["CCC P1 & P4 VALUE", "Clientes P1/P4 con compra de Quilmes 1890 por calibre.", "La cobertura de Value en los clientes clave."],
-             ["CNC · Cerveza / UNG", "Clientes activos que NO compraron cada KPI (✕ en el cliente).", "La lista concreta de clientes a visitar para levantar cobertura."]],
-    tips: ["Con varios meses: en CNC figuran los clientes que no compraron en todo el período."]},
+  objetivos: {que: "El avance de los KPIs del mes contra sus objetivos y los clientes que todavía no compraron (CNC).",
+    tablas: [["KPIs Distribuidor / Reuniones / Bonus", "Las mismas tablas que en Principal: real y % del objetivo por supervisor → vendedor → cliente.", "Qué KPI está atrasado y en qué vendedor."],
+             ["CNC · Cerveza", "Clientes activos que NO compraron CZA, BC, Pure Gold, Brahma FT, Latitas 269 y Andes Origen (✕ en el cliente). Ocupa todo el ancho para la foto.", "La lista concreta de clientes a visitar para levantar cada KPI."],
+             ["CNC · UNG", "Lo mismo para UNG, Gatorade, Red Bull, H2Oh y la convivencia Pepsi 1,5 L + 2 L.", "Los clientes a trabajar en UNG."]],
+    tips: ["Con varios meses: en CNC figuran los clientes que no compraron en todo el período.", "La convivencia cuenta a los clientes que en el mes compraron Pepsi o Pepsi Black en 1,5 L y también en 2 L (cualquier combinación)."]},
   ts: {que: "El Informe de Trade Spend (2.4.1.1): cuánta plata de descuento se dio y cuánto representa sobre la facturación, con el WAPI que manda CMQ.",
     tablas: [["Vistas de arriba", "Informe por negocio, TS por canal y mes, cerveza por segmento y canal, UNG por segmento y canal, y acciones CMQ vs LT.", "Dónde se concentra el descuento y si el % de TS está dentro de lo esperado."],
              ["Checks del manual", "El último mes contra el promedio de los 3 anteriores.", "Desvíos que hay que explicar antes de mandar el informe."]],
