@@ -2508,7 +2508,7 @@ function pendientes() {
 function vendedoresConObjetivo() {
   const out = new Map();
   D.C.forEach((cl, c) => {
-    if (cl.fantasma || cl.anulado === "SI" || !cl.vend || cl.vend === "(sin vendedor)" || norm(cl.sup) === "OTRO") return;
+    if (cl.fantasma || cl.anulado === "SI" || !cl.vend || cl.vend === "(sin vendedor)" || norm(cl.sup) === "OTRO" || norm(cl.vend).startsWith("VE EVENTOS")) return;
     const k = norm(cl.vend); let v = out.get(k);
     if (!v) out.set(k, v = {k, label: cl.vend, sup: cl.sup, cli: new Set()});
     v.cli.add(c);
@@ -2584,7 +2584,7 @@ function editorObjKpi() {
     gTot.append(box);
   }
   card.append(gTot);
-  card.append(el("div", {class: "nota", style: "margin-top:8px"}, "Reparto: cada vendedor arranca con su promedio de los 3 meses anteriores; lo que falta para llegar al total se reparte según los clientes activos que el mes pasado no compraron ese KPI (se le exige más a quien tiene más clientes sin compra). En CCC nadie recibe más que sus clientes activos. SKU x PDV es el mismo para todos. Los vendedores de OTRO no tienen objetivo. Después del reparto podés corregir cualquier número a mano."));
+  card.append(el("div", {class: "nota", style: "margin-top:8px"}, "Reparto: cada vendedor arranca con su promedio de los 3 meses anteriores; lo que falta para llegar al total se reparte según los clientes activos que el mes pasado no compraron ese KPI (se le exige más a quien tiene más clientes sin compra). En CCC nadie recibe más que sus clientes activos. SKU x PDV es el mismo para todos. Los vendedores de OTRO y VE EVENTOS no tienen objetivo. Después del reparto podés corregir cualquier número a mano."));
   const ids = KPI_GRUPOS.flatMap(g => g.ids);
   const grilla = el("div");
   const pintarGrilla = () => {
@@ -2620,7 +2620,7 @@ function editorObjKpi() {
   const guardar = () => {
     const tot = Object.fromEntries(Object.entries(B.tot).filter(([, v]) => v != null));
     const vend = {}; for (const id of Object.keys(tot)) vend[id] = B.vend[id] || {};
-    guardarMapeos({objKpi: {...(D.mapeos.objKpi || {}), [M]: {tot, vend, guardado: new Date().toISOString().slice(0, 16)}}});
+    guardarMapeos({objKpi: {...(D.mapeos.objKpi || {}), [M]: {tot, vend, guardado: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}}});
   };
   const borrar = () => { const o = {...(D.mapeos.objKpi || {})}; delete o[M]; pg.borradorKpi = null; guardarMapeos({objKpi: o}); };
   let armado = false;
