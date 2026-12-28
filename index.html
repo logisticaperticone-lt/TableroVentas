@@ -405,10 +405,15 @@ function armarModelo(docs) {
       if (c === undefined) { c = C.length; cliIdx.set(d.c[i], c); C.push({cod: d.c[i], razon: "(no está en el maestro)", supChess: "", vend: "(sin vendedor)", sub: "(sin subcanal)", loc: "(sin localidad)", anulado: "SI", dias: "(sin día)", fantasma: true}); }
       let a = artIdx.get(d.a[i]);
       if (a === undefined) { a = A.length; artIdx.set(d.a[i], a); A.push({cod: d.a[i], nombre: "(artículo " + d.a[i] + ")", marca: 0, marcaDs: "", cal: 0, calDs: "", sabor: "", un: 0, unDs: "", hlBulto: 0, bxp: 0}); }
-      ci[i] = c; ai[i] = a; hl[i] = d.h[i]; pos[i] = d.p[i];
+      const na = esNoAplicable(A[a].marcaDs);      // marca "NO APLICABLE" (envases, barriles, pallets, CO2): no suma volumen
+      ci[i] = c; ai[i] = a; hl[i] = na ? 0 : d.h[i]; pos[i] = na ? 0 : d.p[i];
     }
     M[d.mes] = {n, ci, ai, hl, pos, neto, netoUN: d.netoUN || {}};
-    if (d.h0) { M[d.mes].hlC = hl; M[d.mes].posC = pos; M[d.mes].hl0 = Float64Array.from(d.h0); M[d.mes].pos0 = Uint8Array.from(d.p0); }
+    if (d.h0) {
+      const h0 = Float64Array.from(d.h0), p0 = Uint8Array.from(d.p0);
+      for (let i = 0; i < n; i++) if (!hl[i] && esNoAplicable(A[ai[i]].marcaDs)) { h0[i] = 0; p0[i] = 0; }
+      M[d.mes].hlC = hl; M[d.mes].posC = pos; M[d.mes].hl0 = h0; M[d.mes].pos0 = p0;
+    }
   }
   C.forEach(c => c.label = `${c.cod} - ${c.razon}`);
   D.A = A; D.C = C; D.M = M; D.meses = Object.keys(M).sort(); D.mesesTodos = D.meses; D.cliIdx = cliIdx; D.artIdx = artIdx;
@@ -444,6 +449,8 @@ function canalPorRegla(sub) {
 }
 const CANALES = ["K+T", "REF", "AS", "MAY", "OTROS"];
 const SEGMENTOS = ["CORE", "PREMIUM", "VALUE", "NO APLICABLE"];
+// artículos con marca "NO APLICABLE" en Chess (envases, barriles, pallets, CO2): no suman al volumen
+const esNoAplicable = m => String(m || "").trim().toUpperCase() === "NO APLICABLE";
 
 // Firestore no acepta listas dentro de listas: en Firebase cada fila se guarda como objeto
 // días de visita de Chess (1 = domingo … 7 = sábado) en letras: "2,5" -> "LU-JU"
@@ -1448,7 +1455,10 @@ function recorrerDiario(meses, fn) {
   for (const m of meses) {
     const d = D.diaMes[m]; if (!d) continue;
     const mk = d.marcas || {};
-    for (const [f, pv, mc, cal, un, hl, neto] of d.filas) fn(f, pv, segmentosDe(mk[String(mc)] || "", cal, un), hl, neto || 0);
+    for (const [f, pv, mc, cal, un, hl, neto] of d.filas) {
+      if (esNoAplicable(mk[String(mc)])) continue;     // envases: no suman volumen
+      fn(f, pv, segmentosDe(mk[String(mc)] || "", cal, un), hl, neto || 0);
+    }
   }
 }
 const valSeg = (seg, hl, neto) => seg === "MKTPLACE" ? neto : hl;
