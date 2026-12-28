@@ -95,6 +95,7 @@ main{padding:14px;max-width:1700px;margin:0 auto}
 .tile{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--r);padding:10px 14px}
 .tile .t{color:var(--ink2);font-size:11px;text-transform:uppercase;letter-spacing:.4px;font-weight:600}
 .tile .v{font-size:24px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.tile .v.m{font-size:19px}
 .tile .d{font-size:12px;color:var(--ink2);margin-top:2px}
 
 /* tablas */
@@ -2334,6 +2335,384 @@ function tarjetaChecks(ch) {
 }
 
 const TS_VISTAS = [["negocio", "Informe TS · por negocio"], ["canalmes", "TS canal · mes"], ["cza", "TS cerveza · segmento · canal"], ["ung", "TS UNG · segmento · canal"], ["acciones", "Acciones CMQ · LT"]];
+// ============================================================================ WAPI DEL MES (bajada diaria)
+// Base: el "Resumen de Facturación WAPI" de Chess escritorio (Generador de informes), una vez por día.
+// El tablero le pone el precio de la lista de CMQ vigente a la fecha de cada línea (columna L del Excel de Ivo),
+// la participación CMQ de cada acción (columna Q, desde Ajustes de esta pestaña) y marca las DC.
+// Firebase (colección tablero_wapi): dia_indice · dia_AAAA-MM/partes · ldp_indice · ldp_AAAA-MM-DD · part_cmq
+const WD = {indice: null, M: {}, ldp: [], ldpIdx: {}, part: new Map(), listo: false, cargando: null, error: ""};
+const keyAccion = s => norm(arreglarTxt(String(s ?? "")));
+const esDC = d => /^DC /.test(String(d ?? "").trim().toUpperCase());     // igual que la columna TIPO ACCION: empieza con "DC "
+const p2 = x => String(x).padStart(2, "0");
+
+// ---------- leer la bajada de Chess (xlsx)
+function wdDocsDesdeFilas(filas, archivo) {
+  let h = -1;
+  for (let i = 0; i < Math.min(30, filas.length); i++) { const r = (filas[i] || []).map(x => String(x ?? "").trim()); if (r.includes("Descuento $ sobre PN SF") && r.includes("Comprobante")) { h = i; break; } }
+  if (h < 0) return null;
+  const H = filas[h].map(x => String(x ?? "").trim()), ix = k => H.indexOf(k);
+  const I = {f: ix("Fecha"), co: ix("Comprobante"), s: ix("Subcanales MKT"), c: ix("Cod. Cliente"), rz: ix("Razón Social"), a: ix("Artículo CMQ"), da: ix("Descripción"),
+             mk: ix("Marca"), cal: ix("Calibre"), q: ix("Cantidad"), pc: ix("Precio Neto SF"), sc: ix("Cantidad Sin Cargo"), pct: ix("Descuento %"),
+             acc: ix("Acción"), dacc: ix("Descripción Acción"), ad: ix("Artículo Distribuidora")};
+  const meses = {};
+  const r6 = v => Math.round((numW(v) || 0) * 1e6) / 1e6;
+  for (let k = h + 1; k < filas.length; k++) {
+    const r = filas[k]; if (!r) continue;
+    const dia = diaDeFecha(r[I.f]); const cli = numW(r[I.c]); if (!dia || cli == null) continue;
+    const mes = dia.slice(0, 7);
+    const M = meses[mes] || (meses[mes] = {doc: {v: 1, mes, archivo, filas: 0, hasta: "", comp: [], sub: [], acc: [], cli: {}, art: {},
+                                                 f: [], co: [], s: [], c: [], a: [], q: [], sc: [], pct: [], x: [], pc: [], ad: []},
+                                           comp: new Map(), sub: new Map(), acc: new Map()});
+    const d = M.doc, idx = (mapa, arr, v) => { let i = mapa.get(v); if (i === undefined) { i = arr.length; mapa.set(v, i); arr.push(v); } return i; };
+    const art = Math.trunc(numW(r[I.a]) || 0), acc = String(r[I.acc] ?? "").trim(), dacc = arreglarTxt(String(r[I.dacc] ?? "").trim());
+    let xi = M.acc.get(acc + "\u0001" + dacc); if (xi === undefined) { xi = d.acc.length; M.acc.set(acc + "\u0001" + dacc, xi); d.acc.push([acc, dacc]); }
+    if (!(cli in d.cli)) d.cli[cli] = arreglarTxt(String(r[I.rz] ?? ""));
+    if (!(art in d.art)) d.art[art] = [String(r[I.da] ?? ""), String(r[I.mk] ?? ""), String(r[I.cal] ?? "")];
+    d.f.push(+dia.slice(8)); d.co.push(idx(M.comp, d.comp, String(r[I.co] ?? ""))); d.s.push(idx(M.sub, d.sub, String(r[I.s] ?? "")));
+    d.c.push(Math.trunc(cli)); d.a.push(art); d.q.push(r6(r[I.q])); d.sc.push(r6(r[I.sc])); d.pct.push(r6(r[I.pct])); d.x.push(xi);
+    d.pc.push(Math.round((numW(r[I.pc]) || 0) * 1000) / 1000); d.ad.push(Math.trunc(numW(r[I.ad]) || art));
+    d.filas++; if (dia > d.hasta) d.hasta = dia;
+  }
+  return Object.fromEntries(Object.entries(meses).map(([m, x]) => [m, x.doc]));
+}
+async function wdLeerArchivo(file) {
+  const X = await libXLSX();
+  const wb = X.read(new Uint8Array(await file.arrayBuffer()), {type: "array", cellDates: true, dense: true});
+  for (const sn of wb.SheetNames) { const docs = wdDocsDesdeFilas(X.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: true, defval: null}), file.name); if (docs && Object.keys(docs).length) return docs; }
+  throw new Error(`"${file.name}" no parece la bajada del WAPI de Chess (no encontré la fila con "Comprobante" y "Descuento $ sobre PN SF")`);
+}
+// lista de precios de CMQ ("Listas Accesorias DISTRIS", hoja Datos): código → Precio Lista
+async function wdLeerLDP(file) {
+  const X = await libXLSX();
+  const wb = X.read(new Uint8Array(await file.arrayBuffer()), {type: "array", dense: true});
+  for (const sn of wb.SheetNames) {
+    const filas = X.utils.sheet_to_json(wb.Sheets[sn], {header: 1, raw: true, defval: null});
+    for (let i = 0; i < Math.min(10, filas.length); i++) {
+      const H = (filas[i] || []).map(x => String(x ?? "").trim()); const ic = H.indexOf("Cod Producto"), ip = H.indexOf("Precio Lista");
+      if (ic < 0 || ip < 0) continue;
+      const p = {}; let n = 0;
+      for (let k = i + 1; k < filas.length; k++) { const r = filas[k]; const c = numW(r?.[ic]), v = numW(r?.[ip]); if (c && v) { p[Math.trunc(c)] = Math.round(v * 1e6) / 1e6; n++; } }
+      if (n) return {p, n, hoja: sn};
+    }
+  }
+  throw new Error(`"${file.name}" no tiene una hoja con las columnas "Cod Producto" y "Precio Lista"`);
+}
+// participación desde el Excel de Ivo (hoja "Acciones comerciales": Acción, Descripción Acción, Participación CMQ)
+async function wdLeerParticipacion(file) {
+  const X = await libXLSX();
+  const buf = new Uint8Array(await file.arrayBuffer());
+  let wb = X.read(buf, {type: "array", bookSheets: true});
+  const hoja = wb.SheetNames.find(s => /acciones comerciales/i.test(s)) || wb.SheetNames.find(s => /acci/i.test(s));
+  if (!hoja) throw new Error(`"${file.name}" no tiene una hoja "Acciones comerciales"`);
+  wb = X.read(buf, {type: "array", sheets: [hoja], dense: true});
+  const filas = X.utils.sheet_to_json(wb.Sheets[hoja], {header: 1, raw: true, defval: null});
+  const H = (filas[0] || []).map(x => String(x ?? "").trim()), id = H.indexOf("Descripción Acción"), ip = H.indexOf("Participación CMQ"), ia = H.indexOf("Acción");
+  if (id < 0 || ip < 0) throw new Error(`la hoja "${hoja}" no tiene las columnas "Descripción Acción" y "Participación CMQ"`);
+  const m = new Map();
+  for (let k = 1; k < filas.length; k++) { const r = filas[k]; const d = String(r?.[id] ?? "").trim(); const p = numW(r?.[ip]); if (!d || p == null) continue;
+    const key = keyAccion(d); if (!m.has(key)) m.set(key, [p, String(r?.[ia] ?? "").trim(), arreglarTxt(d)]); }   // como el BUSCARV: vale la primera
+  return m;
+}
+
+// ---------- Firebase
+async function wdCargar() {
+  if (WD.cargando) return WD.cargando;
+  WD.cargando = (async () => {
+    if (LOCAL()) { WD.indice = WD.indice || {}; return; }
+    const {fs, db} = FB, leer = id => fs.getDoc(fs.doc(db, COL_WAPI, id)).then(s => s.data());
+    const [ind, li, pc] = await Promise.all([leer("dia_indice"), leer("ldp_indice"), leer("part_cmq")]);
+    WD.indice = ind?.meses || {}; WD.ldpIdx = li?.listas || {};
+    WD.part = new Map(Object.entries(pc?.m || {}));
+    WD.ldp = (await Promise.all(Object.keys(WD.ldpIdx).map(async vig => ({vig, p: new Map(Object.entries((await leer("ldp_" + vig))?.p || {}).map(([k, v]) => [+k, v]))}))))
+      .sort((a, b) => a.vig < b.vig ? -1 : 1);
+    await Promise.all(Object.entries(WD.indice).map(async ([mes, info]) => {
+      const c = await idb.get("wapid_" + mes); let doc;
+      if (c && c.version === info.version) doc = c.data;
+      else {
+        const snap = await fs.getDocs(fs.collection(db, COL_WAPI, "dia_" + mes, "partes"));
+        doc = await desdeB64(snap.docs.map(d => [+d.id, d.data().data]).sort((x, y) => x[0] - y[0]).map(x => x[1]).join(""));
+        await idb.set("wapid_" + mes, {version: info.version, data: doc});
+      }
+      WD.M[mes] = {doc};
+    }));
+  })().catch(e => { WD.error = e.message || String(e); console.error(e); }).finally(() => { WD.listo = true; for (const m of Object.keys(WD.M)) wdCalcular(m); });
+  return WD.cargando;
+}
+async function wdGuardarDia(doc) {
+  const info = {archivo: doc.archivo, filas: doc.filas, hasta: doc.hasta, subido: new Date().toISOString(), por: FB?.a?.currentUser?.email || "", version: Date.now()};
+  if (!LOCAL()) {
+    const {fs, db} = FB; const b64 = await aB64(doc), T = 700000, n = Math.ceil(b64.length / T);
+    const col = fs.collection(db, COL_WAPI, "dia_" + doc.mes, "partes"), prev = await fs.getDocs(col);
+    for (let i = 0; i < n; i++) await fs.setDoc(fs.doc(col, String(i)), {data: b64.slice(i * T, (i + 1) * T)});
+    for (const d of prev.docs) if (+d.id >= n) await fs.deleteDoc(d.ref);
+    await fs.setDoc(fs.doc(db, COL_WAPI, "dia_indice"), {meses: {[doc.mes]: info}}, {merge: true});
+    await idb.set("wapid_" + doc.mes, {version: info.version, data: doc});
+  }
+  WD.indice[doc.mes] = info; WD.M[doc.mes] = {doc}; wdCalcular(doc.mes);
+}
+async function wdGuardarLDP(vig, archivo, p, n) {
+  const info = {archivo, n, subido: new Date().toISOString(), por: FB?.a?.currentUser?.email || ""};
+  if (!LOCAL()) {
+    const {fs, db} = FB;
+    await fs.setDoc(fs.doc(db, COL_WAPI, "ldp_" + vig), {p});
+    await fs.setDoc(fs.doc(db, COL_WAPI, "ldp_indice"), {listas: {[vig]: info}}, {merge: true});
+  }
+  WD.ldpIdx[vig] = info; WD.ldp = [...WD.ldp.filter(l => l.vig !== vig), {vig, p: new Map(Object.entries(p).map(([k, v]) => [+k, v]))}].sort((a, b) => a.vig < b.vig ? -1 : 1);
+  for (const m of Object.keys(WD.M)) wdCalcular(m);
+}
+async function wdBorrarLDP(vig) {
+  if (!LOCAL()) {
+    const {fs, db} = FB;
+    await fs.deleteDoc(fs.doc(db, COL_WAPI, "ldp_" + vig));
+    await fs.updateDoc(fs.doc(db, COL_WAPI, "ldp_indice"), new fs.FieldPath("listas", vig), fs.deleteField());
+  }
+  delete WD.ldpIdx[vig]; WD.ldp = WD.ldp.filter(l => l.vig !== vig);
+  for (const m of Object.keys(WD.M)) wdCalcular(m);
+}
+async function wdGuardarPart(nuevo) {
+  const m = Object.fromEntries(nuevo);
+  if (!LOCAL()) { const {fs, db} = FB; await fs.setDoc(fs.doc(db, COL_WAPI, "part_cmq"), {m, guardado: new Date().toISOString(), por: FB?.a?.currentUser?.email || ""}); }
+  WD.part = new Map(nuevo);
+  for (const mes of Object.keys(WD.M)) wdCalcular(mes);
+}
+
+// ---------- cálculo (se rehace si cambian las listas o las participaciones)
+function wdCalcular(mes) {
+  const W_ = WD.M[mes]; if (!W_) return; const d = W_.doc, n = d.f.length;
+  const precio = new Float64Array(n), desc = new Float64Array(n), part = new Float64Array(n), monto = new Float64Array(n), lista = new Int16Array(n);
+  const keys = d.acc.map(([, ds]) => keyAccion(ds)), dc = d.acc.map(([, ds]) => esDC(ds));
+  const ptAcc = keys.map(k => { const v = WD.part.get(k); return v == null ? NaN : +v[0]; });
+  // lista vigente para cada día: la última con vigencia <= día (antes de la primera, la más vieja que haya)
+  const listaDia = []; for (let f = 1; f <= 31; f++) { const iso = `${mes}-${p2(f)}`; let li = WD.ldp.length ? 0 : -1; WD.ldp.forEach((l, i) => { if (l.vig <= iso) li = i; }); listaDia[f] = li; }
+  const sinLista = new Set(); let nSinPrecio = 0, descSinPrecio = 0, nSinPart = 0, descSinPart = 0, sc = 0;
+  for (let i = 0; i < n; i++) {
+    const li = listaDia[d.f[i]]; let p = li >= 0 ? WD.ldp[li].p.get(d.a[i]) : undefined;
+    if (p == null) { p = d.pc[i]; nSinPrecio++; sinLista.add(d.a[i]); }
+    const ds = d.q[i] * p * d.pct[i] / 100 + d.sc[i] * p, pt = ptAcc[d.x[i]];
+    precio[i] = p; desc[i] = ds; part[i] = pt; monto[i] = isNaN(pt) ? 0 : ds * pt / 100; lista[i] = li; sc += d.sc[i];
+    if (p === d.pc[i] && li >= 0 && WD.ldp[li].p.get(d.a[i]) == null) descSinPrecio += ds;
+    if (isNaN(pt)) { nSinPart++; descSinPart += ds; }
+  }
+  W_.c = {precio, desc, part, monto, lista, dc, keys, ptAcc, sinLista, nSinPrecio, descSinPrecio, nSinPart, descSinPart, sc};
+}
+function wdResumen(mes) {
+  const W_ = WD.M[mes], d = W_.doc, c = W_.c; let sol = 0, dcm = 0, desc = 0;
+  for (let i = 0; i < d.f.length; i++) { sol += c.monto[i]; desc += c.desc[i]; if (c.dc[d.x[i]] && c.part[i] === 100) dcm += c.monto[i]; }
+  let tot = 0, trans = 0;
+  for (const dd of diasDelMes(mes)) { const v = valorDia(dd); tot += v; if (dd <= d.hasta) trans += v; }
+  const tend = trans ? sol / trans * tot : sol;
+  return {sol, dc: dcm, acredMenosDC: sol - dcm, tend, tendAcred: tend - dcm, desc, trans, tot, rest: tot - trans, sc: c.sc};
+}
+
+// ---------- árbol simple para las dinámicas (mismo formato de nodos que usa tablaUI)
+function wdArbol(n, init) {
+  const raiz = {label: "Total", kids: new Map(), acc: init(), nivel: -1};
+  return {raiz, nodos(claves) {
+    const out = [raiz]; let nd = raiz;
+    claves.forEach((k, l) => { let h = nd.kids.get(k); if (!h) { h = {label: k, kids: new Map(), acc: init(), nivel: l, prof: l, padre: nd}; nd.kids.set(k, h); } out.push(h); nd = h; });
+    return out;
+  }};
+}
+const ptTxt = v => isNaN(v) ? "(sin participación)" : nf0.format(v) + "%";
+function wdTablaGastos(mes) {
+  const W_ = WD.M[mes], d = W_.doc, c = W_.c, T = wdArbol(3, () => [0, 0]);
+  for (let i = 0; i < d.f.length; i++) {
+    const [cod, ds] = d.acc[d.x[i]];
+    for (const nd of T.nodos([ptTxt(c.part[i]), d.art[d.a[i]]?.[1] || "(sin marca)", `${ds} · ${cod}`])) { nd.acc[0] += c.desc[i]; nd.acc[1] += c.monto[i]; }
+  }
+  return {raiz: T.raiz, vals: acc => acc, cols: [{t: "Descuento $ sobre PN SF", f: fMonto, peso: true}, {t: "Monto a acreditar", f: fMonto, peso: true}],
+          vacio: acc => !acc[0] && !acc[1], orden: 0};
+}
+function wdTablaDias(mes, filtroPart) {
+  const W_ = WD.M[mes], d = W_.doc, c = W_.c;
+  const dias = [...new Set(d.f)].sort((a, b) => a - b), di = new Map(dias.map((x, i) => [x, i])), k = dias.length;
+  const T = wdArbol(2, () => new Float64Array(k + 1));
+  for (let i = 0; i < d.f.length; i++) {
+    if (filtroPart !== "todas" && ptTxt(c.part[i]) !== filtroPart) continue;
+    const [cod, ds] = d.acc[d.x[i]], j = di.get(d.f[i]);
+    for (const nd of T.nodos([d.art[d.a[i]]?.[1] || "(sin marca)", `${ds} · ${cod}`])) { nd.acc[j] += c.desc[i]; nd.acc[k] += c.desc[i]; }
+  }
+  return {raiz: T.raiz, vals: acc => [...acc], cols: [...dias.map(x => ({t: `${p2(x)}/${mes.slice(5)}`, f: fMonto, peso: true})), {t: "Total", f: fMonto, grp: true, peso: true}],
+          vacio: acc => !acc.some(v => Math.abs(v) > 0.5), orden: k};
+}
+function wdTablaSubcanal(mes) {
+  const W_ = WD.M[mes], d = W_.doc, c = W_.c, T = wdArbol(3, () => [0, 0]);
+  for (let i = 0; i < d.f.length; i++) {
+    for (const nd of T.nodos([d.sub[d.s[i]] || "(sin subcanal)", d.art[d.a[i]]?.[1] || "(sin marca)", `${d.c[i]} - ${d.cli[d.c[i]] || ""}`])) { nd.acc[0] += c.desc[i]; nd.acc[1] += c.monto[i]; }
+  }
+  return {raiz: T.raiz, vals: acc => acc, cols: [{t: "Descuento $ sobre PN SF", f: fMonto, peso: true}, {t: "Monto a acreditar", f: fMonto, peso: true}],
+          vacio: acc => !acc[0] && !acc[1], orden: 0};
+}
+// base completa en Excel, con las mismas columnas que la hoja de Ivo (L = precio de lista, Q = participación)
+async function wdExcel(mes) {
+  const X = await libXLSX(), W_ = WD.M[mes], d = W_.doc, c = W_.c;
+  const filas = [["Fecha", "Comprobante", "Subcanales MKT", "Cod. Cliente", "Razón Social", "Artículo CMQ", "Descripción", "Marca", "Calibre", "Cantidad",
+                  "Precio Neto SF (lista CMQ)", "Total", "Cantidad Sin Cargo", "Descuento %", "Descuento $ sobre PN SF", "Participación CMQ", "Monto A Acreditar",
+                  "Acción", "Descripción Acción", "Artículo Distribuidora", "TIPO ACCION", "Lista de precios", "Precio Chess"]];
+  for (let i = 0; i < d.f.length; i++) {
+    const ar = d.art[d.a[i]] || [], [cod, ds] = d.acc[d.x[i]], li = c.lista[i];
+    filas.push([new Date(`${mes}-${p2(d.f[i])}T12:00:00`), d.comp[d.co[i]], d.sub[d.s[i]], d.c[i], d.cli[d.c[i]] || "", d.a[i], ar[0] || "", ar[1] || "", ar[2] || "", d.q[i],
+                c.precio[i], d.q[i] * c.precio[i], d.sc[i] || null, d.pct[i], c.desc[i], isNaN(c.part[i]) ? null : c.part[i], c.monto[i], cod, ds, d.ad[i],
+                c.dc[d.x[i]] ? "DC" : "", li >= 0 && WD.ldp[li].p.get(d.a[i]) != null ? WD.ldp[li].vig : "SIN LISTA (precio Chess)", d.pc[i]]);
+  }
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(filas, {cellDates: true}), "WAPI " + mes);
+  X.writeFile(wb, `WAPI ${mes} (hasta ${d.hasta}).xlsx`);
+}
+
+// ---------- la pestaña
+PAGINAS.wapid = {t: "WAPI del mes", sinFiltros: true, vista: "bajada", mes: null, filtroPart: "todas", buscarAcc: "", soloPend: false, r() {
+  const pg = this, p = el("div");
+  if (!WD.listo) { wdCargar().then(() => { if (PAG === "wapid") refrescar(); }); p.append(el("div", {class: "nota"}, "Cargando el WAPI…")); return p; }
+  if (WD.error) p.append(el("div", {class: "nota", style: "color:var(--down)"}, "No pude leer el WAPI de Firebase: " + WD.error));
+  const meses = Object.keys(WD.indice || {}).sort().reverse();
+  if (!pg.mes || !meses.includes(pg.mes)) pg.mes = meses[0] || null;
+  const seg = (ops, val, set) => el("div", {class: "seg"}, ...ops.map(([k, t]) => el("button", {class: val === k ? "on" : "", onclick: () => { set(k); refrescar(); }}, t)));
+  const sm = el("select", {class: "inp", style: "width:auto", onchange: e => { pg.mes = e.target.value; refrescar(); }}, ...meses.map(m => el("option", {value: m}, mesTxtLargo(m))));
+  if (pg.mes) sm.value = pg.mes;
+  p.append(el("div", {style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"},
+    seg([["bajada", "Bajada del día"], ["dinamicas", "Tablas dinámicas"], ["ajustes", "Ajustes: listas y participación"]], pg.vista, v => pg.vista = v),
+    meses.length ? sm : null));
+  // subir la bajada de Chess (admin)
+  const inp = el("input", {type: "file", accept: ".xlsx,.xlsm,.xls", style: "display:none"});
+  inp.onchange = async () => {
+    const f = inp.files[0]; inp.value = ""; if (!f) return;
+    pg.msg = `Leyendo ${f.name}… (puede tardar un minuto)`; refrescar();
+    try {
+      const docs = await wdLeerArchivo(f);
+      for (const doc of Object.values(docs)) { pg.msg = `Guardando ${mesTxtLargo(doc.mes)}…`; refrescar(); await wdGuardarDia(doc); pg.mes = doc.mes; }
+      pg.msg = `✔ Subido: ${Object.values(docs).map(d => `${mesTxtLargo(d.mes)} hasta el ${d.hasta.split("-").reverse().join("/")} (${nf0.format(d.filas)} líneas)`).join(" · ")}`;
+    } catch (e) { pg.msg = "✖ No pude subirlo: " + e.message; }
+    refrescar();
+  };
+  const barra = el("div", {style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px"});
+  if (D.esAdmin) barra.append(inp, el("button", {class: "btn prim", onclick: () => inp.click()}, "📤 Subir la bajada de Chess (Resumen de Facturación WAPI)"));
+  if (pg.msg) barra.append(el("span", {class: "nota", style: "margin:0"}, pg.msg));
+  p.append(barra);
+
+  if (pg.vista === "ajustes") { p.append(wdAjustes(pg)); return p; }
+  if (!pg.mes) { p.append(el("div", {class: "card"}, el("div", {class: "nota"}, "Todavía no hay ninguna bajada cargada. En Chess escritorio: Generador de informes → Resumen de Facturación WAPI (mes, todas las sucursales, Subcanales MKT, agrupar por unidad de negocio, proveedor 1). Después subí ese Excel con el botón de arriba."))); return p; }
+  const W_ = WD.M[pg.mes], d = W_.doc, c = W_.c, info = WD.indice[pg.mes] || {};
+  const r = wdResumen(pg.mes);
+  const quien = (info.subido ? new Date(info.subido).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false}) : "") + (info.por ? " · " + info.por.split("@")[0] : "");
+  p.append(el("div", {class: "nota", style: "margin:-4px 0 10px"}, `Bajada de Chess hasta el ${d.hasta.split("-").reverse().join("/")} · ${nf0.format(d.filas)} líneas · ${info.archivo || ""} · subida ${quien}`));
+
+  if (pg.vista === "bajada") {
+    const tile = (tt, vv, dd, cls = "") => el("div", {class: "tile"}, el("div", {class: "t"}, tt), el("div", {class: "v " + cls}, vv), el("div", {class: "d"}, dd));
+    p.append(el("div", {class: "tiles"},
+      tile("Solicitud acreditación", fMonto(r.sol), "suma del monto a acreditar", "m"),
+      tile("Acreditación − DC", fMonto(r.acredMenosDC), "lo que acredita CMQ a fin de mes", "m"),
+      tile("DC", fMonto(r.dc), "descentralizadas con reconocimiento 100%", "m"),
+      tile("Tendencia", fMonto(r.tend), "solicitud ÷ días transcurridos × días totales", "m"),
+      tile("Tendencia acreditación", fMonto(r.tendAcred), "tendencia − DC", "m"),
+      tile("Días", `${nf1.format(r.trans)} / ${nf1.format(r.tot)}`, `transcurridos / totales · faltan ${nf1.format(r.rest)}`),
+      tile("Descuento $ total", fMonto(r.desc), `bultos sin cargo: ${nf1.format(r.sc)}`, "m")));
+    // avisos
+    const avisos = [];
+    if (!WD.ldp.length) avisos.push("No hay ninguna lista de precios de CMQ cargada: se usa el precio de Chess. Cargala en “Ajustes: listas y participación”.");
+    else {
+      const vigs = WD.ldp.map(l => l.vig);
+      if (vigs[0] > `${pg.mes}-01`) avisos.push(`La lista más vieja cargada es la del ${vigs[0].split("-").reverse().join("/")}: las líneas del ${pg.mes.slice(5)}/${pg.mes.slice(0, 4)} anteriores a esa fecha usan esa misma lista. Si tenés la lista anterior, cargala.`);
+      if (c.nSinPrecio) avisos.push(`${nf0.format(c.nSinPrecio)} líneas (${c.sinLista.size} artículos) no están en la lista de CMQ: llevan el precio de Chess. Descuento de esas líneas: ${fMonto(c.descSinPrecio)}.`);
+    }
+    if (c.nSinPart) avisos.push(`${nf0.format(c.nSinPart)} líneas tienen acciones sin participación cargada (descuento ${fMonto(c.descSinPart)}): no suman al monto a acreditar hasta que les pongas el %.`);
+    if (avisos.length) p.append(el("div", {class: "aviso-per"}, el("b", {}, "Para revisar: "), el("ul", {style: "margin:4px 0 0 18px;padding:0"}, ...avisos.map(a => el("li", {}, a))),
+      c.nSinPart ? el("button", {class: "btn", style: "margin-top:6px", onclick: () => { pg.vista = "ajustes"; pg.soloPend = true; refrescar(); }}, "Cargar las participaciones que faltan") : null));
+    p.append(el("div", {style: "display:flex;gap:8px;margin:6px 0 12px"}, el("button", {class: "btn", onclick: async e => { e.target.disabled = true; e.target.textContent = "Armando el Excel…"; try { await wdExcel(pg.mes); } finally { e.target.disabled = false; e.target.textContent = "⬇ Descargar la base completa (Excel)"; } }}, "⬇ Descargar la base completa (Excel)")));
+    p.append(tablaUI("Gastos LT y CMQ", "participación CMQ → unidad de negocio → acción", wdTablaGastos(pg.mes), {buscar: true, alto: 560}));
+    return p;
+  }
+  // tablas dinámicas
+  const partes = ["todas", ...new Set([...c.part].map(ptTxt))].sort((a, b) => a === "todas" ? -1 : b === "todas" ? 1 : (parseFloat(b) || -1) - (parseFloat(a) || -1));
+  if (!partes.includes(pg.filtroPart)) pg.filtroPart = "todas";
+  p.append(el("div", {class: "grid", style: "grid-template-columns:minmax(0,1fr)"},
+    tablaUI("Gastos LT y CMQ", "participación CMQ → unidad de negocio → acción · descuento $ y monto a acreditar", wdTablaGastos(pg.mes), {buscar: true, alto: 520}),
+    el("div", {}, el("div", {style: "display:flex;gap:8px;align-items:center;margin:4px 0 8px"}, el("b", {style: "font-size:12px"}, "Participación CMQ:"),
+      seg(partes.map(x => [x, x === "todas" ? "Todas" : x]), pg.filtroPart, v => pg.filtroPart = v)),
+      tablaUI("Descuento por día", "unidad de negocio → acción · descuento $ sobre PN SF de cada día", wdTablaDias(pg.mes, pg.filtroPart), {buscar: true, alto: 520})),
+    tablaUI("Por subcanal y cliente", "subcanal → unidad de negocio → cliente", wdTablaSubcanal(pg.mes), {buscar: true, alto: 520})));
+  return p;
+}};
+
+// ---------- Ajustes de la pestaña: listas de precios y participación CMQ por acción
+function wdAjustes(pg) {
+  const box = el("div");
+  // 1) listas de precios
+  const c1 = el("div", {class: "card"}, el("h3", {}, "Listas de precios de CMQ", el("span", {class: "sub"}, "columna L: precio de lista vigente a la fecha de cada línea")));
+  c1.append(el("div", {class: "nota"}, "Subí la “Listas Accesorias DISTRIS” que manda CMQ (xlsb o xlsx, hoja Datos: Cod Producto y Precio Lista) y poné desde qué fecha vale. Cada línea del WAPI toma la última lista que ya estaba vigente ese día; antes de la primera lista se usa la más vieja. Si un artículo no está en la lista, se usa el precio de Chess y se avisa."));
+  if (D.esAdmin) {
+    const vig = el("input", {type: "date", class: "inp", style: "width:auto"});
+    const inp = el("input", {type: "file", accept: ".xlsb,.xlsx,.xlsm,.xls", style: "display:none"});
+    inp.onchange = async () => {
+      const f = inp.files[0]; inp.value = ""; if (!f) return;
+      let v = vig.value; const m1 = f.name.match(/(\d{4})-(\d{2})-(\d{2})/), m2 = f.name.match(/(\d{1,2})[.\-_](\d{1,2})[.\-_](\d{4})/);
+      if (!v) v = m1 ? `${m1[1]}-${m1[2]}-${m1[3]}` : m2 ? `${m2[3]}-${p2(m2[2])}-${p2(m2[1])}` : "";
+      if (!v) { pg.msg = "✖ Poné la fecha desde la que vale la lista (no la pude sacar del nombre del archivo)"; refrescar(); return; }
+      pg.msg = `Leyendo ${f.name}…`; refrescar();
+      try { const {p, n} = await wdLeerLDP(f); await wdGuardarLDP(v, f.name, p, n); pg.msg = `✔ Lista vigente desde el ${v.split("-").reverse().join("/")}: ${nf0.format(n)} artículos`; }
+      catch (e) { pg.msg = "✖ " + e.message; }
+      refrescar();
+    };
+    c1.append(el("div", {style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"}, el("span", {}, "Vigente desde"), vig,
+      el("span", {class: "nota", style: "margin:0"}, "(si lo dejás vacío, la saco del nombre del archivo)"), inp, el("button", {class: "btn prim", onclick: () => inp.click()}, "📤 Subir lista de precios…")));
+  }
+  const vigs = Object.keys(WD.ldpIdx).sort().reverse();
+  c1.append(vigs.length ? tablaSimple(["Vigente desde", "Archivo", "Artículos", "Subida", ""], vigs.map(v => { const x = WD.ldpIdx[v];
+    const bor = el("button", {class: "btn", style: "padding:2px 8px"}, "Borrar");
+    bor.onclick = async () => { if (!bor.dataset.ok) { bor.dataset.ok = 1; bor.textContent = "¿Seguro? tocá de nuevo"; return; } try { await wdBorrarLDP(v); pg.msg = "✔ Lista borrada"; } catch (e) { pg.msg = "✖ " + e.message; } refrescar(); };
+    return [v.split("-").reverse().join("/"), x.archivo || "", nf0.format(x.n || 0), (x.subido ? new Date(x.subido).toLocaleString("es-AR", {day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false}) : "") + (x.por ? " · " + x.por.split("@")[0] : ""), D.esAdmin ? bor : ""]; }), 220)
+    : el("div", {class: "nota"}, "Todavía no hay listas cargadas."));
+  box.append(c1);
+  // 2) participación CMQ
+  const c2 = el("div", {class: "card", style: "margin-top:14px"}, el("h3", {}, "Participación CMQ por acción", el("span", {class: "sub"}, "columna Q: qué % del descuento reconoce CMQ")));
+  c2.append(el("div", {class: "nota"}, "Se busca por la descripción de la acción, sin importar mayúsculas (como el BUSCARV de tu Excel). Las acciones del mes que todavía no tienen % aparecen en amarillo y no suman al monto a acreditar hasta que se lo pongas. Las que empiezan con “DC ” cuentan como descentralizadas."));
+  if (D.esAdmin) {
+    const inp = el("input", {type: "file", accept: ".xlsx,.xlsm", style: "display:none"});
+    inp.onchange = async () => {
+      const f = inp.files[0]; inp.value = ""; if (!f) return;
+      pg.msg = `Leyendo la hoja "Acciones comerciales" de ${f.name}… (un Excel grande puede tardar)`; refrescar();
+      try { const m = await wdLeerParticipacion(f); const nuevo = new Map(WD.part); for (const [k, v] of m) nuevo.set(k, v); await wdGuardarPart(nuevo); pg.msg = `✔ Importadas ${nf0.format(m.size)} acciones de "${f.name}"`; }
+      catch (e) { pg.msg = "✖ " + e.message; }
+      refrescar();
+    };
+    c2.append(el("div", {style: "display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"}, inp,
+      el("button", {class: "btn", onclick: () => inp.click()}, "📥 Importar desde mi Excel (hoja Acciones comerciales)"),
+      el("span", {class: "nota", style: "margin:0"}, `${nf0.format(WD.part.size)} acciones guardadas`)));
+  }
+  // acciones del mes elegido
+  const W_ = pg.mes ? WD.M[pg.mes] : null;
+  if (!W_) { c2.append(el("div", {class: "nota"}, "Subí una bajada para ver sus acciones.")); box.append(c2); return box; }
+  const d = W_.doc, c = W_.c, porAcc = new Map();
+  for (let i = 0; i < d.f.length; i++) { const x = d.x[i]; const a = porAcc.get(x) || [0, 0, 0]; a[0] += c.desc[i]; a[1] += c.monto[i]; a[2]++; porAcc.set(x, a); }
+  const cambios = new Map();
+  const bus = el("input", {class: "buscar-t", type: "search", placeholder: "Buscar acción…", value: pg.buscarAcc, oninput: e => { pg.buscarAcc = e.target.value; pintar(); }});
+  const cbPend = el("input", {type: "checkbox"}); cbPend.checked = pg.soloPend; cbPend.onchange = () => { pg.soloPend = cbPend.checked; pintar(); };
+  const cont = el("div");
+  const guardar = el("button", {class: "btn prim", disabled: !D.esAdmin, onclick: async () => {
+    if (!cambios.size) { pg.msg = "No hay cambios para guardar"; refrescar(); return; }
+    const nuevo = new Map(WD.part);
+    for (const [x, v] of cambios) { const [cod, ds] = d.acc[x]; const k = keyAccion(ds); if (v === null) nuevo.delete(k); else nuevo.set(k, [v, cod, ds]); }
+    try { await wdGuardarPart(nuevo); pg.msg = `✔ Guardadas ${cambios.size} participaciones`; } catch (e) { pg.msg = "✖ " + e.message; }
+    refrescar();
+  }}, "Guardar participaciones");
+  const pintar = () => {
+    cont.innerHTML = "";
+    const q = norm(pg.buscarAcc);
+    const xs = [...porAcc.keys()].filter(x => { const [cod, ds] = d.acc[x]; if (pg.soloPend && !isNaN(c.ptAcc[x])) return false; return !q || norm(cod + " " + ds).includes(q); })
+      .sort((a, b) => (isNaN(c.ptAcc[b]) - isNaN(c.ptAcc[a])) || porAcc.get(b)[0] - porAcc.get(a)[0]);
+    const filas = xs.map(x => {
+      const [cod, ds] = d.acc[x], pt = c.ptAcc[x], a = porAcc.get(x);
+      const i = el("input", {class: "inp", type: "text", inputmode: "decimal", style: "width:70px;text-align:right" + (isNaN(pt) ? ";background:#fff3b0" : ""), value: isNaN(pt) ? "" : String(pt).replace(".", ","), disabled: !D.esAdmin});
+      i.oninput = () => { const t = i.value.trim(); cambios.set(x, t === "" ? null : parseNum(t)); i.style.background = "#e8f3ff"; };
+      return [cod, ds, esDC(ds) ? "DC" : "", i, fMonto(a[0]), fMonto(a[1]), nf0.format(a[2])];
+    });
+    cont.append(tablaSimple(["Acción", "Descripción", "Tipo", "% CMQ", "Descuento $ del mes", "A acreditar", "Líneas"], filas, 520));
+  };
+  c2.append(el("div", {style: "display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0"}, bus, el("label", {style: "font-size:12px;display:flex;gap:4px;align-items:center"}, cbPend, `solo las que no tienen % (${[...porAcc.keys()].filter(x => isNaN(c.ptAcc[x])).length})`), guardar));
+  c2.append(cont); pintar();
+  box.append(c2);
+  return box;
+}
+
 PAGINAS.ts = {t: "2.4.1.1 · Informe de Trade Spend", vista: "negocio", medida: "fact", medAcc: "desc", tipos: new Set(), desde: null, hasta: null, r(mes) {
   const pg = this, p = el("div");
   if (!W.listo) { wapiCargar().then(() => { if (PAG === "ts") refrescar(); }); p.append(el("div", {class: "card"}, el("h3", {}, "Cargando el WAPI…"))); return p; }
@@ -2872,6 +3251,11 @@ const INFO = {
              ["CNC · Cerveza", "Clientes activos que NO compraron CZA, BC, Pure Gold, Brahma FT, Latitas 269 y Andes Origen (✕ en el cliente). Ocupa todo el ancho para la foto.", "La lista concreta de clientes a visitar para levantar cada KPI."],
              ["CNC · UNG", "Lo mismo para UNG, Gatorade, Red Bull, H2Oh y la convivencia Pepsi 1,5 L + 2 L.", "Los clientes a trabajar en UNG."]],
     tips: ["Con varios meses: en CNC figuran los clientes que no compraron en todo el período.", "La convivencia cuenta a los clientes que en el mes compraron Pepsi o Pepsi Black en 1,5 L y también en 2 L (cualquier combinación)."]},
+  wapid: {que: "El WAPI del mes armado solo: la bajada de Chess del día con el precio de lista de CMQ vigente y la participación de cada acción, y la tendencia a fin de mes.",
+    tablas: [["Bajada del día", "Solicitud de acreditación, DC, acreditación − DC, tendencia y días; abajo los gastos por participación, unidad de negocio y acción.", "Cuánta plata se va a pedir a CMQ y si hay líneas o acciones sin precio o sin %."],
+             ["Tablas dinámicas", "Gastos LT y CMQ, descuento por día (con filtro de participación) y por subcanal/cliente.", "Lo mismo que las dinámicas del Excel, sin armarlas."],
+             ["Ajustes", "Listas de precios de CMQ con su vigencia y el % de participación de cada acción.", "Cargar la lista nueva cuando llega y poner el % de las acciones nuevas (en amarillo)."]],
+    tips: ["Todos los días: Chess escritorio → Generador de informes → Resumen de Facturación WAPI → subir el Excel con el botón.", "“Descargar la base completa” baja el Excel con las mismas columnas que tu hoja (L = precio de lista, Q = participación)."]},
   ts: {que: "El Informe de Trade Spend (2.4.1.1): cuánta plata de descuento se dio y cuánto representa sobre la facturación, con el WAPI que manda CMQ.",
     tablas: [["Vistas de arriba", "Informe por negocio, TS por canal y mes, cerveza por segmento y canal, UNG por segmento y canal, y acciones CMQ vs LT.", "Dónde se concentra el descuento y si el % de TS está dentro de lo esperado."],
              ["Checks del manual", "El último mes contra el promedio de los 3 anteriores.", "Desvíos que hay que explicar antes de mandar el informe."]],
@@ -2905,7 +3289,7 @@ function infoPagina(k) {
 
 // ============================================================================ navegación
 let PAG = "diario";
-const ORDEN_PAGINAS = ["diario", "principal", "performance", "kpis", "evolucion", "comparacion", "caidas", "objetivos", "ts", "cpr", "cierre", "ajustes"];
+const ORDEN_PAGINAS = ["diario", "principal", "performance", "kpis", "evolucion", "comparacion", "caidas", "objetivos", "wapid", "ts", "cpr", "cierre", "ajustes"];
 function dibujarTabs() {
   const n = $("#tabs"); n.innerHTML = "";
   for (const k of ORDEN_PAGINAS) { const p = PAGINAS[k]; if (!p.soloAdmin || D.esAdmin) n.append(el("button", {class: k === PAG ? "on" : "", onclick: () => { PAG = k; try { localStorage.setItem("tablero_pag", k); } catch {} refrescar(); }}, p.t)); }
